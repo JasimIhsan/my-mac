@@ -1,0 +1,51 @@
+name: MyMac
+options:
+  bundleIdPrefix: com.example
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: YES
+targets:
+  MyMac:
+    type: application
+    platform: macOS
+    sources: [MyMac]
+    settings:
+      base:
+        PRODUCT_NAME: "My Mac"
+        PRODUCT_MODULE_NAME: MyMac
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.MyMac
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "My Mac"
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
+        INFOPLIST_KEY_NSHumanReadableCopyright: ""
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        ENABLE_APP_SANDBOX: NO
+        COMBINE_HIDPI_IMAGES: YES
+  MyMacTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources: [MyMacTests]
+    dependencies:
+      - target: MyMac
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.MyMacTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/My Mac.app/Contents/MacOS/My Mac"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+schemes:
+  MyMac:
+    build:
+      targets:
+        MyMac: all
+        MyMacTests: [test]
+    test:
+      targets: [MyMacTests]

@@ -1,0 +1,99 @@
+# My Mac
+
+A native macOS app (SwiftUI, macOS 13+) that shows how much disk space developer tooling is using, and cleans it item by item or in one click. It is not sandboxed and is meant to be distributed outside the App Store.
+
+## Build and run
+
+Requirements: Xcode 15 or later (Swift 5.9+) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+brew install xcodegen
+```
+
+```bash
+xcodegen generate
+```
+
+```bash
+open MyMac.xcodeproj
+```
+
+Run the **MyMac** scheme (⌘R). From the command line:
+
+```bash
+xcodebuild -project MyMac.xcodeproj -scheme MyMac -derivedDataPath build build
+```
+
+```bash
+open "build/Build/Products/Debug/My Mac.app"
+```
+
+Run the unit tests:
+
+```bash
+xcodebuild -project MyMac.xcodeproj -scheme MyMac -derivedDataPath build test
+```
+
+`MyMac.xcodeproj` is generated from `project.yml` and is not committed. Run `xcodegen generate` again after adding or removing files.
+
+### Distribution
+
+Local builds are ad-hoc signed with the hardened runtime on. To ship it, set a Developer ID team and identity in `project.yml`, archive, and notarize with `xcrun notarytool`.
+
+## Safety model
+
+- **Dry run is on by default.** Cleaning only logs what would happen until you turn dry run off, in Settings or in the confirmation sheet.
+- **Every deletion goes through `PathValidator`** (`MyMac/Core/PathValidator.swift`). Each cleaner declares the folders it may delete in. A path is refused if:
+  - it isn't absolute or contains `..`;
+  - it doesn't exist;
+  - it is outside the cleaner's allowed folders (compared component by component, so `~/CodeEvil` isn't inside `~/Code`);
+  - it is reached through a symlinked parent that leads elsewhere;
+  - it is itself a symlink that points outside the allowed folders;
+  - it is a scan root itself;
+  - it is a protected location (`/`, `/System`, `~`, `~/Library`, `~/Documents`, `~/Developer`, …);
+  - for node_modules, it isn't named `node_modules`.
+- **Trash or permanent.** With "Move to Trash" on (the default), files go to the Trash through `NSWorkspace.recycle`, and the footer says the space comes back after you empty the Trash.
+- **Tool commands bypass the Trash.** Some items are removed by the tool's own command (`docker`, `npm cache clean`, `xcrun simctl`…). The confirmation sheet shows the exact command for each of them.
+- **Confirmation sheet.** It lists every item and target before anything happens. Items marked **Danger** (Docker volumes) need you to type `DELETE`.
+- **Log.** The Log window (toolbar → Log) shows every command run, its output, and every file deletion or refusal.
+
+## What each cleaner touches
+
+| Cleaner | Reads | Removes | Risk |
+|---|---|---|---|
+| **Docker** | `docker info`, `docker system df -v --format '{{json .}}'` (falls back to the `docker system df` table) | Unused images: `docker rmi <id>`; when every unused image is selected, `docker image prune -a -f --filter until=<scan time>`. Stopped containers: `docker rm <id>` (or `docker container prune` the same way). Unused volumes: `docker volume rm <name>`, always one by one. Build cache: `docker builder prune -a -f`. | Dangling images, stopped containers and build cache are Safe. Tagged images are Caution. Volumes are Danger. Anything in use is marked **Unsafe** and can't be selected. |
+| **npm / Yarn / pnpm** | `~/.npm/_cacache`, `~/Library/Caches/Yarn`, `~/.yarn/berry/cache`, the pnpm store (`pnpm store path`, default `~/Library/pnpm/store`) | `npm cache clean --force`, `yarn cache clean` (Yarn 1), `pnpm store prune`. If the tool isn't installed, the cache folder is deleted instead. The Yarn Berry cache is deleted directly. | Safe |
+| **node_modules** | Recursively searches the scan folders (default `~/Developer`, `~/Projects`, `~/Documents`). Skips nested `node_modules`, hidden folders, `Library`, `.git`, `Pods`, build output, and iCloud-only files. | The `node_modules` folder of each selected project. | Safe. Pre-selected only when the project (its `package.json`, lockfile or `.git` state) hasn't changed for 30+ days; the number of days is a setting. |
+| **Xcode** | `~/Library/Developer/Xcode/DerivedData/*`, `Archives/*/*.xcarchive`, `{iOS,watchOS,tvOS,visionOS,macOS} DeviceSupport/*`, `~/Library/Developer/CoreSimulator/Caches`, `xcrun simctl list devices unavailable -j` | Those folders, plus `xcrun simctl delete unavailable`. | DerivedData, device support (the newest version per platform isn't pre-selected), simulator caches and unavailable simulators are Safe. Archives are Caution and never pre-selected (they hold dSYMs). |
+| **Android / Gradle** | *Not implemented yet.* Planned: `~/.gradle/caches`, `~/.android/cache`, old AVDs (Caution) | — | — |
+| **Other tools** | *Not implemented yet.* Planned: Homebrew (`brew cleanup -s`), CocoaPods cache, pip cache, Cargo `target/` folders, Flutter/Dart pub cache, JetBrains caches | — | — |
+
+### About the sizes
+
+- Folder sizes are the allocated size on disk (`totalFileAllocatedSize`).
+- The pnpm store is hard-linked into projects. Hard-linked files are counted once, and the item shows "≈" with a note on how much would really be freed.
+- Docker image sizes are each image's unique size. Shared layers are only freed when every image using them is removed.
+- Docker Desktop's disk image (`Docker.raw`) doesn't shrink immediately after cleaning.
+
+## Permissions
+
+None of the default locations need Full Disk Access. Reading `~/Documents` triggers macOS's own "Files and Folders" prompt instead. If a scan hits a folder it can't read, a banner offers to open System Settings → Privacy & Security → Full Disk Access.
+
+## Other features
+
+- **Menu bar extra:** shows the reclaimable total per category, with Rescan and Smart Clean.
+- **History:** past cleanups and dry runs, saved to `~/Library/Application Support/My Mac/history.json`.
+- **Smart Clean:** selects only Safe items, then opens the same confirmation sheet.
+
+## Project layout
+
+```
+project.yml                 XcodeGen spec
+MyMac/App                   App entry, windows, menu bar extra
+MyMac/Core                  Cleaner protocol, ShellRunner, PathValidator, SizeCalculator,
+                            SizeParser, DockerParser, settings, log, history
+MyMac/Cleaners              One file per cleaner (Android and Other tools are stubs)
+MyMac/ViewModels            AppViewModel (scanning, selection, cleaning)
+MyMac/Views                 SwiftUI views
+MyMacTests                  Size parsing, Docker parsing, path validation, node_modules search
+```

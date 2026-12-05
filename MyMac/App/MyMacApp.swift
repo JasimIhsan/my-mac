@@ -1,0 +1,47 @@
+import SwiftUI
+
+@main
+struct MyMacApp: App {
+    @StateObject private var model = AppViewModel()
+
+    var body: some Scene {
+        Window("My Mac", id: "main") {
+            ContentView()
+                .environmentObject(model)
+                .environmentObject(model.settings)
+                .environmentObject(model.history)
+                .frame(minWidth: 900, minHeight: 560)
+                .task {
+                    // Scan on launch, but not when the app is only hosting unit tests.
+                    let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+                    if !underTests, model.states.values.allSatisfy({ !$0.hasScanned }) { model.rescan() }
+                }
+        }
+        .commands {
+            CommandGroup(after: .newItem) {
+                Button("Rescan") { model.rescan() }.keyboardShortcut("r")
+            }
+        }
+
+        Window("Log", id: "log") {
+            LogView()
+                .environmentObject(model.log)
+                .frame(minWidth: 600, minHeight: 300)
+        }
+
+        Settings {
+            SettingsView()
+                .environmentObject(model.settings)
+                .environmentObject(model)
+        }
+
+        MenuBarExtra {
+            MenuBarView()
+                .environmentObject(model)
+                .environmentObject(model.settings)
+        } label: {
+            Image(systemName: "externaldrive.badge.checkmark")
+        }
+        .menuBarExtraStyle(.window)
+    }
+}
