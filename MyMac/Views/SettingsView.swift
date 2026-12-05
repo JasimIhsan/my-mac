@@ -56,6 +56,29 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Updates") {
+                LabeledContent("Source folder") {
+                    Text(model.updater.sourceURL.map(AppSettings.abbreviate) ?? "Not set")
+                        .lineLimit(1).truncationMode(.middle)
+                }
+                Text("Update builds My Mac from this folder and installs the new version. "
+                     + "Installed: \(UpdaterModel.version) (\(model.updater.installedDescription)).")
+                    .font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    Button("Change…") {
+                        if let url = UpdaterModel.pickSourceFolder() {
+                            model.updater.sourceURL = url
+                            model.updater.check()
+                        }
+                    }
+                    Spacer()
+                    Button("Check for Updates…") {
+                        model.updater.showSheet = true
+                        model.updater.check()
+                    }
+                }
+            }
+
             Section {
                 HStack {
                     Spacer()

@@ -30,6 +30,9 @@ targets:
         ENABLE_APP_SANDBOX: NO
         COMBINE_HIDPI_IMAGES: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_FILE: MyMac/Info.plist
+        # Set by scripts/install.sh and the in-app updater to the git commit being built.
+        MYMAC_BUILD_COMMIT: ""
   MyMacTests:
     type: bundle.unit-test
     platform: macOS

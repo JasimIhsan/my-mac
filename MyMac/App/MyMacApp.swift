@@ -15,9 +15,16 @@ struct MyMacApp: App {
                     // Scan on launch, but not when the app is only hosting unit tests.
                     let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
                     if !underTests, model.states.values.allSatisfy({ !$0.hasScanned }) { model.rescan() }
+                    if !underTests { model.updater.check() }
                 }
         }
         .commands {
+            CommandGroup(after: .appInfo) {
+                Button("Check for Updates…") {
+                    model.updater.showSheet = true
+                    model.updater.check()
+                }
+            }
             CommandGroup(after: .newItem) {
                 Button("Rescan") { model.rescan() }.keyboardShortcut("r")
             }

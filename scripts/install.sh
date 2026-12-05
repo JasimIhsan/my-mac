@@ -14,8 +14,12 @@ if command -v xcodegen >/dev/null; then
   xcodegen generate --quiet
 fi
 
+COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "")
+[[ -n "$COMMIT" && -n "$(git status --porcelain 2>/dev/null)" ]] && COMMIT="$COMMIT-dirty"
+
 echo "Building $APP_NAME (Release)…"
-xcodebuild -project MyMac.xcodeproj -scheme MyMac -configuration Release -derivedDataPath build build 2>&1 \
+xcodebuild -project MyMac.xcodeproj -scheme MyMac -configuration Release -derivedDataPath build build \
+  MYMAC_BUILD_COMMIT="$COMMIT" 2>&1 \
   | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
 [[ -d "$BUILT" ]] || { echo "Build failed: $BUILT not found" >&2; exit 1; }
 

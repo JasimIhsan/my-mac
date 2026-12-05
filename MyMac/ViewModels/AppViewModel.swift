@@ -33,6 +33,7 @@ final class AppViewModel: ObservableObject {
     let history: CleaningHistory
     let cleaners: [any Cleaner]
     let uninstaller: UninstallerModel
+    let updater: UpdaterModel
     private let permissions = PermissionTracker()
 
     @Published var states: [String: CategoryState] = [:]
@@ -55,6 +56,7 @@ final class AppViewModel: ObservableObject {
         self.history = history ?? CleaningHistory()
         let shell = ShellRunner(log: log.sink)
         uninstaller = UninstallerModel(shell: shell, log: log, history: self.history)
+        updater = UpdaterModel(shell: shell, log: log)
         let env = CleanerEnvironment(shell: shell, log: log.sink,
                                      settings: settings.box, permissions: permissions)
         cleaners = [

@@ -46,6 +46,12 @@ This builds the Release configuration, quits any running copy, installs `/Applic
 
 macOS ties privacy permissions to the app's signature, and local builds are ad-hoc signed, so after each reinstall macOS may ask again for folder access, and Full Disk Access has to be granted to `/Applications/My Mac.app`.
 
+### Updating from inside the app
+
+The **Update** button in the toolbar (also **My Mac → Check for Updates…** and Settings → Updates) compares the installed build with its source folder. Each build records the folder it was built from and its git commit (`MyMacSourcePath` and `MyMacBuildCommit` in `MyMac/Info.plist`, filled in by `scripts/install.sh` and by the updater). An update is available when the folder has newer commits or uncommitted edits, or when its branch tracks a remote with new commits.
+
+Updating runs `git pull --ff-only` (only when the remote has new commits), `xcodegen generate`, and a Release `xcodebuild` in the source folder, then quits the app. A small script waits for it to exit, replaces the installed bundle (putting the old one back if the copy fails) and opens the new version. Build errors are shown in the sheet and the Log, and the installed app is left alone.
+
 The app icon is drawn by `scripts/make-icon.swift`. To change it, edit the script and run:
 
 ```bash

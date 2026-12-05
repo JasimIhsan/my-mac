@@ -20,6 +20,7 @@ struct ContentView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .toolbar { toolbar }
+        .modifier(UpdateSheetHost(updater: model.updater))
         .sheet(item: $model.pendingClean) { pending in
             ConfirmationSheet(items: pending.items)
         }
@@ -90,6 +91,7 @@ struct ContentView: View {
                 .help("Review and clean the selected items")
             Button { openWindow(id: "log") } label: { Label("Log", systemImage: "terminal") }
                 .help("Every command run and its output")
+            UpdateToolbarButton(updater: model.updater)
         }
     }
 
