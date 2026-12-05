@@ -24,6 +24,7 @@ final class NodeModulesCleaner: Cleaner, @unchecked Sendable {
     }
 
     func scan() async -> [CleanItem] {
+        let env = self.env, id = self.id
         noticeBox.notice = nil
         let settings = env.settings.snapshot
         let roots = settings.scanRoots.filter { SizeCalculator.exists($0) }
@@ -37,7 +38,6 @@ final class NodeModulesCleaner: Cleaner, @unchecked Sendable {
         let staleAfter = TimeInterval(settings.stalenessDays) * 86_400
         let now = Date()
         let iCloudRoots = roots.filter(ProjectActivity.isICloud).map(\.path)
-        let env = self.env, id = self.id
 
         let items = await Parallel.compactMap(found) { url -> CleanItem? in
             let skipEvicted = iCloudRoots.contains { PathValidator.isDescendant(url.path, of: $0) }

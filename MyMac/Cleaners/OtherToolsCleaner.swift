@@ -133,6 +133,7 @@ final class OtherToolsCleaner: Cleaner, @unchecked Sendable {
     // MARK: Cargo
 
     private func cargoItems() async -> [CleanItem] {
+        let env = self.env, id = self.id
         let settings = env.settings.snapshot
         let roots = settings.scanRoots.filter { SizeCalculator.exists($0) }
         var seen = Set<String>()
@@ -140,7 +141,6 @@ final class OtherToolsCleaner: Cleaner, @unchecked Sendable {
             .filter { seen.insert($0.path).inserted }
         let staleAfter = TimeInterval(settings.stalenessDays) * 86_400
         let now = Date()
-        let env = self.env, id = self.id
 
         return await Parallel.compactMap(found) { url -> CleanItem? in
             let size = env.measure(url)
