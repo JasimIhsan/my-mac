@@ -12,7 +12,7 @@ struct UninstallerView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Uninstaller").font(.title2.bold())
                     Text("Remove an app with all its data, caches, preferences and system files.")
-                        .foregroundStyle(.secondary).font(.callout)
+                        .foregroundStyle(.secondary).font(.callout).lineLimit(1)
                 }
                 Spacer()
                 Picker("", selection: $model.tab) {
@@ -112,11 +112,14 @@ struct UninstallerView: View {
                     HStack(spacing: 12) {
                         Image(systemName: "questionmark.app.dashed").font(.system(size: 40)).foregroundStyle(.secondary)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(group.key).font(.title3.bold())
+                            // Bundle IDs can be one very long word: never let them size the window.
+                            Text(group.key).font(.title3.bold()).lineLimit(1).truncationMode(.middle)
+                                .help(group.key)
                             Text("No installed app uses this ID, so these are probably left over from an app you "
                                  + "deleted. Helpers and background tools can look like this too: check before removing.")
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                                .font(.callout).foregroundStyle(.secondary).lineLimit(3)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .padding()
                     LeftoverList(model: model, items: group.leftovers)
@@ -188,7 +191,7 @@ private struct AppDetail: View {
                 Image(nsImage: NSWorkspace.shared.icon(forFile: app.url.path)).resizable().frame(width: 56, height: 56)
                 VStack(alignment: .leading, spacing: 2) {
                     HStack {
-                        Text(app.name).font(.title3.bold())
+                        Text(app.name).font(.title3.bold()).lineLimit(1)
                         if app.isAppStore {
                             Text("App Store").font(.caption2.weight(.semibold)).padding(.horizontal, 6)
                                 .padding(.vertical, 1).background(.blue.opacity(0.15), in: Capsule()).foregroundStyle(.blue)
@@ -196,9 +199,11 @@ private struct AppDetail: View {
                     }
                     Text([app.version.map { "Version \($0)" }, app.bundleID].compactMap { $0 }.joined(separator: " · "))
                         .font(.callout).foregroundStyle(.secondary).textSelection(.enabled)
+                        .lineLimit(1).truncationMode(.middle)
                     Text(AppSettings.abbreviate(app.url)).font(.caption).foregroundStyle(.tertiary)
+                        .lineLimit(1).truncationMode(.middle)
                 }
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding()
 
@@ -241,7 +246,7 @@ private struct LeftoverList: View {
                     ForEach(inGroup) { item in row(item) }
                 } header: {
                     HStack {
-                        Text(location)
+                        Text(location).lineLimit(1)
                         if inGroup.contains(where: \.system) {
                             Image(systemName: "lock.fill").help("Needs your administrator password")
                         }
@@ -262,9 +267,9 @@ private struct LeftoverList: View {
                 Text(item.receiptID ?? item.url.lastPathComponent).lineLimit(1).truncationMode(.middle)
                 Text(item.receiptID == nil ? AppSettings.abbreviate(item.url) : "Installer receipt (pkgutil)")
                     .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                if let note = item.note { Text(note).font(.caption2).foregroundStyle(.tertiary) }
+                if let note = item.note { Text(note).font(.caption2).foregroundStyle(.tertiary).lineLimit(2) }
             }
-            Spacer()
+            .frame(maxWidth: .infinity, alignment: .leading)
             Text(matchLabel(item.match)).font(.caption2).foregroundStyle(.secondary)
                 .help(matchHelp(item.match))
             if item.risk == .caution { RiskBadge(risk: .caution) }
