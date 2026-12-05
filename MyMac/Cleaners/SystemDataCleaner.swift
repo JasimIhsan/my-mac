@@ -10,7 +10,7 @@ final class SystemDataCleaner: Cleaner, InsightProviding, @unchecked Sendable {
     let description = "What macOS counts as System Data in Storage settings, and which parts are safe to remove."
     let riskLevel = RiskLevel.danger
 
-    private let env: CleanerEnvironment
+    let env: CleanerEnvironment
     private let noticeBox = NoticeBox()
     private let insightBox = InsightBox()
     var notice: CleanerNotice? { noticeBox.notice }
@@ -27,26 +27,34 @@ final class SystemDataCleaner: Cleaner, InsightProviding, @unchecked Sendable {
     var validator: PathValidator {
         PathValidator(roots: [AllowedRoot(userCaches, .descendantsOnly),
                               AllowedRoot(userLogs, .descendantsOnly),
-                              AllowedRoot(deviceBackups, .descendantsOnly)])
+                              AllowedRoot(deviceBackups, .descendantsOnly),
+                              // Only known cache folders in here; `clean` checks every path again.
+                              AllowedRoot(appSupport, .descendantsOnly)])
     }
 
     // MARK: Scan
 
     func scan() async -> [CleanItem] {
         noticeBox.notice = nil
-        let running = await MainActor.run {
-            Set(NSWorkspace.shared.runningApplications.compactMap(\.bundleIdentifier))
+        let (running, runningNames) = await MainActor.run {
+            let apps = NSWorkspace.shared.runningApplications
+            return (Set(apps.compactMap(\.bundleIdentifier)), Set(apps.compactMap { $0.localizedName?.lowercased() }))
         }
 
         async let caches = scanCaches(running: running)
         async let runtimes = scanRuntimes()
         async let docker = dockerInsight()
         async let snapshots = snapshotInsight()
+        async let appDataCaches = scanAppDataCaches(runningIDs: running, runningNames: runningNames)
         let logs = scanLogs()
         let backups = scanBackups()
+        let appDataItems = await appDataCaches
+        let appDataCacheBytes = appDataItems.reduce(Int64(0)) { $0 + $1.size }
         let support = folderInsight(appSupport, id: "appsupport", title: "App data (Application Support)",
-            explanation: "Settings, databases and downloads that apps keep. Remove it from inside each app, "
-                + "or uninstall apps you no longer use. Folders of macOS and Apple apps aren't measured.",
+            explanation: "Settings, databases and downloads that apps keep. Remove those from inside each app, "
+                + "or uninstall apps you no longer use. "
+                + (appDataItems.isEmpty ? "" : "The caches in here (\(ByteFormat.string(appDataCacheBytes))) are under Removable. ")
+                + "Folders of macOS and Apple apps aren't measured.",
             handling: .manual, topChildren: 8)
         let devices = folderInsight(simulatorDevices, id: "simdevices", title: "Simulator devices",
             explanation: "Data of each iOS simulator. Erase or delete the ones you don't use in Xcode → "
@@ -64,7 +72,7 @@ final class SystemDataCleaner: Cleaner, InsightProviding, @unchecked Sendable {
         noticeBox.notice = CleanerNotice(kind: .info, title: "About these numbers",
             message: "macOS works out System Data itself, so this breakdown won't add up exactly to the figure in "
                 + "System Settings → General → Storage. Parts marked + couldn't be read fully without Full Disk Access.")
-        return runtimeItems + cacheItems + logs.0 + backups.0
+        return runtimeItems + cacheItems + appDataItems + logs.0 + backups.0
     }
 
     // MARK: App caches (~/Library/Caches)
@@ -474,6 +482,30 @@ final class SystemDataCleaner: Cleaner, InsightProviding, @unchecked Sendable {
     // MARK: Clean
 
     func clean(items: [CleanItem], dryRun: Bool) async throws -> CleanResult {
-        await env.perform(items, validator: validator, dryRun: dryRun)
+        // Application Support holds real app data: there, only known cache folders may go.
+        var allowed: [CleanItem] = []
+        var refused: [CleanFailure] = []
+        for item in items {
+            let paths: [URL]
+            switch item.action {
+            case .delete(let url): paths = [url]
+            case .deletePaths(let urls): paths = urls
+            case .shell: paths = []
+            }
+            let bad = paths.first { url in
+                PathValidator.isDescendant(url.standardizedFileURL.path, of: appSupport.standardizedFileURL.path)
+                    && !PathValidator.isDescendant(url.standardizedFileURL.path, of: deviceBackups.standardizedFileURL.path)
+                    && !Self.isAppDataCachePath(url, appSupport: appSupport)
+            }
+            if let bad {
+                env.logError("Refused to delete \(bad.path): not a known cache folder")
+                refused.append(CleanFailure(itemName: item.name, message: "Not a known cache folder: \(bad.lastPathComponent)"))
+            } else {
+                allowed.append(item)
+            }
+        }
+        var result = await env.perform(allowed, validator: validator, dryRun: dryRun)
+        result.failures += refused
+        return result
     }
 }
