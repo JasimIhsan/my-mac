@@ -77,6 +77,21 @@ Local builds are ad-hoc signed with the hardened runtime on. To ship it, set a D
 - Docker image sizes are each image's unique size. Shared layers are only freed when every image using them is removed.
 - Docker Desktop's disk image (`Docker.raw`) doesn't shrink immediately after cleaning.
 
+## Uninstaller
+
+**Uninstaller** in the sidebar lists the apps in `/Applications` and `~/Applications` (not macOS's own apps, and not My Mac) with their size and when they were last used. Selecting an app shows everything it keeps on the Mac, grouped by location, each with a checkbox:
+
+- the app bundle itself;
+- in `~/Library`: Application Support, Caches, Preferences (and ByHost), Saved Application State, Containers, Group Containers, HTTPStorages, WebKit, Cookies, Logs, crash reports, Launch agents and Application Scripts;
+- system-wide in `/Library`: Application Support, Caches, Preferences, Logs, Launch agents, Launch daemons and Privileged helper tools;
+- installer receipts (`pkgutil --pkgs`).
+
+Files are matched by the app's bundle ID (`com.spotify.client`, `com.spotify.client.plist`, `group.com.spotify.client`, `TEAMID.com.spotify.client…`), by the app's name (`Spotify`), by vendor folders (`Google/Chrome`, `JetBrains/WebStorm2025.2`, `BraveSoftware/Brave-Browser`) and, for group containers, by the developer's signing team. A file that better matches another installed app (a longer bundle ID, a name two apps share, or a container named after another app) is left out. Developer containers (`UBF8T346G9.Office`…) are shown but never ticked by default, since the developer's other apps may use them. Containers aren't measured, because macOS asks before an app reads them.
+
+Uninstalling asks for **Move to Trash** or **Delete Permanently** (Touch ID or your password). The app must be quit first (there's a Quit button). Launch agents and daemons are stopped with `launchctl bootout` before their plist goes. Everything in `/Library`, root-owned app bundles and receipts are removed in one step that macOS authorises with your administrator password (`osascript … with administrator privileges`): `mv` into your Trash, or `rm -rf`, and `pkgutil --forget`. Every path is validated against the locations above first.
+
+**Leftovers of removed apps** lists bundle-ID-named files and folders that no installed app uses: what's left of apps deleted in the Finder. They're marked Caution, because helpers and command-line tools can look the same.
+
 ## Permissions
 
 My Mac never reads `~/Library/Containers` or `~/Library/Group Containers`. macOS would ask to let it "access data from other apps", so the Docker/OrbStack disk size is estimated instead.

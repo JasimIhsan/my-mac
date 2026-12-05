@@ -21,6 +21,10 @@ struct SidebarView: View {
                         .tag(SidebarSelection.category(cleaner.id))
                 }
             }
+            Section("Apps") {
+                Label("Uninstaller", systemImage: "xmark.app")
+                    .tag(SidebarSelection.uninstaller)
+            }
             Section {
                 Label("History", systemImage: "clock.arrow.circlepath")
                     .tag(SidebarSelection.history)

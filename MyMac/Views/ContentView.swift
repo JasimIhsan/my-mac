@@ -56,6 +56,8 @@ struct ContentView: View {
         switch sidebar {
         case .history:
             HistoryView()
+        case .uninstaller:
+            UninstallerView(model: model.uninstaller)
         case .category(let id):
             if let cleaner = model.cleaner(id) {
                 CategoryDetailView(cleaner: cleaner)
