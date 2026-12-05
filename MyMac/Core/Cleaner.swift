@@ -80,7 +80,7 @@ final class CleanerEnvironment: @unchecked Sendable {
             throw CleanerError.pathRejected(error.localizedDescription)
         }
         let size = knownSize ?? measure(target).bytes
-        let useTrash = settings.snapshot.useTrash
+        let useTrash = CleanOptions.useTrash ?? settings.snapshot.useTrash
         let verb = useTrash ? "Move to Trash" : "Delete permanently"
 
         if dryRun {
@@ -155,4 +155,10 @@ final class CleanerEnvironment: @unchecked Sendable {
         }
         return item.size
     }
+}
+
+/// Per-clean choices made in the confirmation sheet, carried down to `delete` for the duration of one clean.
+enum CleanOptions {
+    /// Trash (true) or permanent (false) for this clean; nil falls back to the Settings default.
+    @TaskLocal static var useTrash: Bool?
 }

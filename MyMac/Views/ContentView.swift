@@ -105,7 +105,7 @@ struct ContentView: View {
     private func resultMessage(_ r: CleanResult) -> String {
         var text = (r.dryRun ? "Would free " : "Freed ") + ByteFormat.string(r.freedBytes)
             + " from \(r.cleaned.count) item\(r.cleaned.count == 1 ? "" : "s")."
-        if !r.dryRun, settings.useTrash, r.cleaned.contains(where: \.isFileDeletion) {
+        if !r.dryRun, r.useTrash, r.cleaned.contains(where: \.isFileDeletion) {
             text += " Files are in the Trash; empty it to get the space back."
         }
         if !r.failures.isEmpty {

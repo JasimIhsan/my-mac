@@ -78,6 +78,8 @@ struct CleanFailure: Hashable, Sendable {
 
 struct CleanResult: Sendable {
     var dryRun: Bool
+    /// Whether deleted files went to the Trash (false: removed permanently).
+    var useTrash = true
     var freedBytes: Int64 = 0
     var cleaned: [CleanItem] = []
     var failures: [CleanFailure] = []

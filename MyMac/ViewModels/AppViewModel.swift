@@ -163,22 +163,25 @@ final class AppViewModel: ObservableObject {
         pendingClean = PendingClean(items: items.sorted { ($0.cleanerID, $1.size) < ($1.cleanerID, $0.size) })
     }
 
-    func performClean(_ items: [CleanItem], dryRun: Bool) {
+    func performClean(_ items: [CleanItem], dryRun: Bool, useTrash: Bool) {
         pendingClean = nil
         isCleaning = true
         log.append(LogEntry(kind: .info, text: (dryRun ? "Dry run: " : "Cleaning ")
-                            + "\(items.count) items (\(ByteFormat.string(items.reduce(0) { $0 + $1.size })))"))
+                            + "\(items.count) items (\(ByteFormat.string(items.reduce(0) { $0 + $1.size })))"
+            + (items.contains(where: \.isFileDeletion) ? (useTrash ? ", files to Trash" : ", files deleted permanently") : "")))
 
         let groups = Dictionary(grouping: items, by: \.cleanerID)
         let cleaners = self.cleaners
         Task {
-            var total = CleanResult(dryRun: dryRun)
-            for cleaner in cleaners {
-                guard let group = groups[cleaner.id], !group.isEmpty else { continue }
-                do {
-                    total.merge(try await cleaner.clean(items: group, dryRun: dryRun))
-                } catch {
-                    total.failures += group.map { CleanFailure(itemName: $0.name, message: error.localizedDescription) }
+            var total = CleanResult(dryRun: dryRun, useTrash: useTrash)
+            await CleanOptions.$useTrash.withValue(useTrash) {
+                for cleaner in cleaners {
+                    guard let group = groups[cleaner.id], !group.isEmpty else { continue }
+                    do {
+                        total.merge(try await cleaner.clean(items: group, dryRun: dryRun))
+                    } catch {
+                        total.failures += group.map { CleanFailure(itemName: $0.name, message: error.localizedDescription) }
+                    }
                 }
             }
             finishClean(total, cleanerIDs: Set(groups.keys))
