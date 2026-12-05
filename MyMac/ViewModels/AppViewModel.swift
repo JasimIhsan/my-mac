@@ -8,6 +8,8 @@ struct CategoryState {
     var hasScanned = false
     var notice: CleanerNotice?
     var lastScan: Date?
+    /// Breakdown of what the category's space is made of (System Data).
+    var insights: [StorageInsight] = []
 
     var cleanableBytes: Int64 { items.filter(\.isCleanable).reduce(0) { $0 + $1.size } }
 }
@@ -58,6 +60,7 @@ final class AppViewModel: ObservableObject {
             XcodeCleaner(env: env),
             AndroidCleaner(env: env),
             OtherToolsCleaner(env: env),
+            SystemDataCleaner(env: env),
         ]
         for c in cleaners { states[c.id] = CategoryState() }
     }
@@ -96,24 +99,25 @@ final class AppViewModel: ObservableObject {
 
         scanTask = Task { [weak self] in
             // Each category scans on its own background task; results arrive as each finishes.
-            await withTaskGroup(of: (String, [CleanItem], CleanerNotice?).self) { group in
+            await withTaskGroup(of: (String, [CleanItem], CleanerNotice?, [StorageInsight]).self) { group in
                 for cleaner in targets {
                     group.addTask(priority: .utility) {
                         let items = await cleaner.scan()
-                        return (cleaner.id, items, cleaner.notice)
+                        return (cleaner.id, items, cleaner.notice, (cleaner as? InsightProviding)?.insights ?? [])
                     }
                 }
-                for await (id, items, notice) in group {
-                    self?.apply(id: id, items: items, notice: notice)
+                for await (id, items, notice, insights) in group {
+                    self?.apply(id: id, items: items, notice: notice, insights: insights)
                 }
             }
             self?.deniedPaths = self?.permissions.deniedPaths ?? []
         }
     }
 
-    private func apply(id: String, items: [CleanItem], notice: CleanerNotice?) {
+    private func apply(id: String, items: [CleanItem], notice: CleanerNotice?, insights: [StorageInsight]) {
         let previousIDs = Set(states[id]?.items.map(\.id) ?? [])
-        states[id] = CategoryState(items: items, isScanning: false, hasScanned: true, notice: notice, lastScan: Date())
+        states[id] = CategoryState(items: items, isScanning: false, hasScanned: true, notice: notice,
+                                   lastScan: Date(), insights: insights)
         // Keep the user's choices for items that are still there; pre-select new ones as the cleaner suggests.
         let currentIDs = Set(items.map(\.id))
         selection.subtract(previousIDs.subtracting(currentIDs))

@@ -27,14 +27,16 @@ struct CategoryDetailView: View {
             }
             if let notice = state.notice {
                 Banner(style: notice.kind.bannerStyle, title: notice.title, message: notice.message,
-                       actionTitle: cleaner.isImplemented ? "Rescan" : nil,
-                       action: cleaner.isImplemented ? { model.rescan(only: [cleaner.id]) } : nil)
+                       actionTitle: notice.kind == .info ? nil : "Rescan",
+                       action: notice.kind == .info ? nil : { model.rescan(only: [cleaner.id]) })
                     .padding(.horizontal).padding(.bottom, 8)
             }
-            if state.isScanning && state.items.isEmpty {
+            if state.isScanning && state.items.isEmpty && state.insights.isEmpty {
                 Spacer()
                 HStack { Spacer(); ProgressView("Scanning \(cleaner.name)…"); Spacer() }
                 Spacer()
+            } else if cleaner is InsightProviding {
+                InsightsAndItemsView(state: state)
             } else {
                 ItemTable(items: state.items, showCategory: false)
             }
