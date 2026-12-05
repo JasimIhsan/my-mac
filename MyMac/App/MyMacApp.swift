@@ -15,7 +15,10 @@ struct MyMacApp: App {
                     // Scan on launch, but not when the app is only hosting unit tests.
                     let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
                     if !underTests, model.states.values.allSatisfy({ !$0.hasScanned }) { model.rescan() }
-                    if !underTests { model.updater.check() }
+                    if !underTests {
+                        model.updater.check()
+                        model.activity.start()
+                    }
                 }
         }
         .defaultSize(width: 1220, height: 800)

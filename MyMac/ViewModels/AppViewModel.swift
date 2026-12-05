@@ -24,6 +24,7 @@ enum SidebarSelection: Hashable {
     case category(String)
     case history
     case uninstaller
+    case activity(ActivityPage)
 }
 
 @MainActor
@@ -34,6 +35,7 @@ final class AppViewModel: ObservableObject {
     let cleaners: [any Cleaner]
     let uninstaller: UninstallerModel
     let updater: UpdaterModel
+    let activity: ActivityModel
     private let permissions = PermissionTracker()
 
     @Published var states: [String: CategoryState] = [:]
@@ -57,6 +59,7 @@ final class AppViewModel: ObservableObject {
         let shell = ShellRunner(log: log.sink)
         uninstaller = UninstallerModel(shell: shell, log: log, history: self.history)
         updater = UpdaterModel(shell: shell, log: log)
+        activity = ActivityModel(shell: shell, log: log)
         let env = CleanerEnvironment(shell: shell, log: log.sink,
                                      settings: settings.box, permissions: permissions)
         cleaners = [

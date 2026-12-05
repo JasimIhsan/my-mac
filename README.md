@@ -17,7 +17,7 @@
 
 ---
 
-Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runtimes and app caches can take tens of gigabytes without you noticing. My Mac scans for them, shows what each item is and how safe it is to remove, and cleans it item by item or in one click. It also uninstalls apps together with everything they leave in `~/Library` and `/Library`.
+Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runtimes and app caches can take tens of gigabytes without you noticing. My Mac scans for them, shows what each item is and how safe it is to remove, and cleans it item by item or in one click. It also uninstalls apps together with everything they leave in `~/Library` and `/Library`, and shows what is using your memory, CPU and ports, with a guarded way to stop it.
 
 ## Contents
 
@@ -27,6 +27,7 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 - [Updating](#updating)
 - [Safety model](#safety-model)
 - [Uninstaller](#uninstaller)
+- [Activity](#activity)
 - [Permissions](#permissions)
 - [Project layout](#project-layout)
 - [Contributing](#contributing)
@@ -41,8 +42,9 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 | **Trash or permanent** | Choose for each clean. Permanent deletion asks for Touch ID or your password. |
 | **Dry run by default** | Nothing is deleted until you turn dry run off. |
 | **App Uninstaller** | Removes an app with its caches, preferences, containers, launch agents, `/Library` files and installer receipts, and finds leftovers of apps you already deleted. |
+| **Activity monitor** | Memory, CPU, processes and listening ports, a memory and CPU history, and suggestions for what to quit. Only your own programs can be stopped. |
 | **System Data breakdown** | Explains what macOS counts as "System Data" and which parts can be freed. |
-| **Menu bar extra** | Reclaimable space per category, with Rescan and Smart Clean. |
+| **Menu bar extra** | Reclaimable space per category, RAM and CPU use, with Rescan and Smart Clean. |
 | **History and log** | Every command, deletion and refusal is logged; past cleanups are kept. |
 | **In-app updater** | Rebuilds and reinstalls the app from its source folder in one click. |
 
@@ -134,6 +136,27 @@ The app must be quit first. Launch agents and daemons are stopped with `launchct
 
 **Leftovers of removed apps** lists bundle-ID-named files that no installed app uses: what's left of apps deleted in the Finder. They are marked Caution, because helpers and command-line tools can look the same.
 
+## Activity
+
+The **Activity** section in the sidebar has four pages:
+
+- **Overview** — memory used and memory pressure, CPU per core, live charts for the last 10 minutes, and suggestions: apps using a lot of memory, processes holding the CPU, and development servers that have kept a port open for over a day.
+- **Processes** — everything running, grouped by app and sortable by memory, CPU or name. System processes are hidden unless you turn them on.
+- **Ports** — what is listening on each TCP (and optionally UDP) port. Ports published by Docker containers and Homebrew services are recognised, so freeing a port stops the right thing: `docker stop` for a container, `brew services stop` for a service, or quitting the program. Web servers can be opened in the browser.
+- **RAM History** — memory and CPU recorded every 10 seconds while My Mac is open (also from the menu bar), shown over 1 hour, 24 hours or 7 days. Click the chart to see which apps were using memory at that moment. History is kept in `~/Library/Application Support/My Mac/activity.sqlite` for 7 days by default; recording, the number of days and clearing are in Settings.
+
+### What can be stopped
+
+Stopping is deny-by-default: anything My Mac can't identify as yours is locked.
+
+| | Examples | What you can do |
+|---|---|---|
+| **Protected** | `kernel_task`, `launchd`, WindowServer, Finder, Dock, anything run by root or another user, programs in `/System`, `/usr`, `/sbin`, Apple-signed background programs, My Mac itself | Nothing (shown with a lock) |
+| **Caution** | Shells, Homebrew services, helpers inside an app bundle (Docker, OrbStack), Apple developer tools, scripts run by `/usr/bin` interpreters | Quit, after a confirmation. No Force Quit. |
+| **Allowed** | Your own apps and the dev servers you started (`node`, `python`, …) | Quit or Force Quit |
+
+Right before stopping, My Mac reads the process again: if the PID now belongs to a different program, or the rules have changed, it does nothing. Apps are asked to quit the normal way first; other programs get `SIGTERM`, and `SIGKILL` only for Force Quit. Every stop is written to the Log.
+
 ## Permissions
 
 My Mac is not sandboxed and is meant to be distributed outside the App Store.
@@ -149,8 +172,9 @@ project.yml                 XcodeGen spec
 MyMac/App                   App entry, windows, menus, menu bar extra
 MyMac/Core                  Cleaner protocol, ShellRunner, PathValidator, sizes, Docker parsing,
                             settings, log, history, uninstaller engine, Touch ID
+MyMac/Core/Activity         Process sampling, stop policy, port scanning, history store
 MyMac/Cleaners              One file per cleaner
-MyMac/ViewModels            Scanning and cleaning, Uninstaller, updater
+MyMac/ViewModels            Scanning and cleaning, Uninstaller, updater, Activity
 MyMac/Views                 SwiftUI views
 MyMac/Assets.xcassets       App icon (generated by scripts/make-icon.swift)
 MyMacTests                  Unit tests

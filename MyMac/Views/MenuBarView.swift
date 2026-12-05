@@ -25,6 +25,9 @@ struct MenuBarView: View {
                 }
             }
 
+            ActivityMenuSection(activity: model.activity)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+
             VStack(spacing: 9) {
                 ForEach(cleaners, id: \.id) { cleaner in
                     let bytes = model.states[cleaner.id]?.cleanableBytes ?? 0
@@ -72,5 +75,42 @@ struct MenuBarView: View {
     private func showMainWindow() {
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// Memory, CPU and pressure, plus the three biggest memory users.
+private struct ActivityMenuSection: View {
+    @ObservedObject var activity: ActivityModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let memory = activity.memory {
+                HStack(spacing: 14) {
+                    stat("RAM", "\(Int(memory.usedFraction * 100))%", Theme.accent)
+                    stat("CPU", "\(Int((activity.cpuTotal * 100).rounded()))%", Theme.activity)
+                    stat("Pressure", Theme.pressureLabel(memory.pressureLevel), Theme.pressureColor(memory.pressureLevel))
+                }
+                MeterBar(fraction: memory.usedFraction, color: Theme.accent, height: 4)
+                ForEach(activity.groups.sorted { $0.memory > $1.memory }.prefix(3)) { g in
+                    HStack(spacing: 8) {
+                        ProcessIcon(appBundlePath: g.appBundlePath, isSystem: g.isSystem, size: 16)
+                        Text(g.name).font(.system(size: 11.5)).lineLimit(1)
+                        Spacer()
+                        Text(ByteFormat.string(g.memory)).font(Theme.number(11, weight: .medium))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+            } else {
+                Text("Reading memory and CPU…").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .liveActivity(activity)
+    }
+
+    private func stat(_ label: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label.uppercased()).font(Theme.overline).tracking(0.6).foregroundStyle(Theme.textSecondary)
+            Text(value).font(Theme.number(14)).foregroundStyle(color)
+        }
     }
 }

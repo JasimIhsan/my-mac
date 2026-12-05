@@ -56,6 +56,10 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Activity") {
+                ActivitySettings(activity: model.activity)
+            }
+
             Section("Updates") {
                 LabeledContent("Source folder") {
                     Text(model.updater.sourceURL.map(AppSettings.abbreviate) ?? "Not set")
@@ -87,7 +91,7 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 520, height: 560)
+        .frame(width: 520, height: 640)
     }
 
     private func addFolder() {
@@ -102,6 +106,33 @@ struct SettingsView: View {
             // The whole home folder or the disk root would make the node_modules scan very slow.
             guard url.path != "/", url.path != FileManager.default.homeDirectoryForCurrentUser.path else { continue }
             if !settings.scanRoots.contains(path) { settings.scanRoots.append(path) }
+        }
+    }
+}
+
+private struct ActivitySettings: View {
+    @ObservedObject var activity: ActivityModel
+    @State private var confirmClear = false
+    @State private var size: Int64 = 0
+
+    var body: some View {
+        Toggle("Record RAM and CPU history", isOn: $activity.recordHistory)
+        Text("Every 10 seconds while My Mac is open (including from the menu bar). Stored only on this Mac.")
+            .font(.caption).foregroundStyle(.secondary)
+        Stepper(value: $activity.historyDays, in: 1...30) {
+            Text("Keep history for \(activity.historyDays) day\(activity.historyDays == 1 ? "" : "s")")
+        }
+        HStack {
+            Text("History file: \(ByteFormat.string(size))").font(.caption).foregroundStyle(.secondary)
+            Spacer()
+            Button("Clear History…") { confirmClear = true }
+        }
+        .onAppear { size = activity.store.fileSize() }
+        .confirmationDialog("Clear the RAM and CPU history?", isPresented: $confirmClear) {
+            Button("Clear History", role: .destructive) {
+                activity.clearHistory()
+                size = 0
+            }
         }
     }
 }

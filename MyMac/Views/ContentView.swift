@@ -24,6 +24,7 @@ struct ContentView: View {
         .navigationTitle("")
         .toolbar { toolbar }
         .modifier(UpdateSheetHost(updater: model.updater))
+        .modifier(ActivitySheetHost(model: model.activity))
         .sheet(item: $model.pendingClean) { pending in
             ConfirmationSheet(items: pending.items)
         }
@@ -59,7 +60,7 @@ struct ContentView: View {
 
     private var showsActionBar: Bool {
         switch sidebar {
-        case .history, .uninstaller: return false
+        case .history, .uninstaller, .activity: return false
         default: return true
         }
     }
@@ -70,6 +71,13 @@ struct ContentView: View {
             HistoryView()
         case .uninstaller:
             UninstallerView(model: model.uninstaller)
+        case .activity(let page):
+            switch page {
+            case .overview: ActivityOverviewView(model: model.activity) { sidebar = .activity($0) }
+            case .processes: ProcessesView(model: model.activity)
+            case .ports: PortsView(model: model.activity)
+            case .history: ActivityHistoryView(model: model.activity)
+            }
         case .category(let id):
             if let cleaner = model.cleaner(id) {
                 CategoryDetailView(cleaner: cleaner)

@@ -24,6 +24,9 @@ struct SidebarView: View {
                                isSelected: isSelected(.category(cleaner.id))) { selection = .category(cleaner.id) }
                 }
 
+                sectionTitle("Activity")
+                ActivitySidebarSection(activity: model.activity, selection: $selection)
+
                 sectionTitle("Tools")
                 SidebarRow(title: "Uninstaller", icon: "xmark.app.fill", color: Theme.color(forCategory: "uninstaller"),
                            detail: .none, isSelected: isSelected(.uninstaller)) { selection = .uninstaller }
@@ -37,16 +40,36 @@ struct SidebarView: View {
 
     private func isSelected(_ item: SidebarSelection) -> Bool { (selection ?? .all) == item }
 
+
     private func sectionTitle(_ text: String) -> some View {
         Text(text.uppercased()).font(Theme.overline).tracking(0.8).foregroundStyle(Theme.textTertiary)
             .padding(.leading, 10).padding(.top, 14).padding(.bottom, 4)
     }
 }
 
+/// The Activity pages; Overview shows how much memory is in use.
+private struct ActivitySidebarSection: View {
+    @ObservedObject var activity: ActivityModel
+    @Binding var selection: SidebarSelection?
+
+    var body: some View {
+        ForEach(ActivityPage.allCases, id: \.self) { page in
+            SidebarRow(title: page.title, icon: page.icon, color: Theme.activity,
+                       detail: page == .overview ? memoryDetail : .none,
+                       isSelected: (selection ?? .all) == .activity(page)) { selection = .activity(page) }
+        }
+    }
+
+    private var memoryDetail: SidebarRow.Detail {
+        guard let memory = activity.memory else { return .none }
+        return .text("\(Int(memory.usedFraction * 100))% RAM")
+    }
+}
+
 /// One sidebar destination. The selected row gets a soft accent background, a solid icon and bold text,
 /// so it reads clearly whether or not the window is focused.
-private struct SidebarRow: View {
-    enum Detail { case size(Int64), warning, soon, none }
+struct SidebarRow: View {
+    enum Detail { case size(Int64), text(String), warning, soon, none }
 
     let title: String
     let icon: String
@@ -91,6 +114,10 @@ private struct SidebarRow: View {
             switch detail {
             case .size(let bytes):
                 Text(ByteFormat.string(bytes))
+                    .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium).monospacedDigit())
+                    .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
+            case .text(let text):
+                Text(text)
                     .font(.system(size: 11.5, weight: isSelected ? .semibold : .medium).monospacedDigit())
                     .foregroundStyle(isSelected ? Theme.textPrimary : Theme.textSecondary)
             case .warning:
