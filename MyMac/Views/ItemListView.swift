@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct AllItemsView: View {
@@ -105,6 +106,7 @@ struct ItemTable: View {
                     }
                     .help(item.detail)
                     .opacity(item.isCleanable ? 1 : 0.6)
+                    .contextMenu { ItemMenu(item: item) }
                 }
                 .width(min: 220, ideal: 380)
 
@@ -129,6 +131,11 @@ struct ItemTable: View {
                     if let safety = item.safety { SafetyBadge(safety: safety) }
                 }
                 .width(80)
+
+                TableColumn("") { item in
+                    DeleteItemButton(item: item)
+                }
+                .width(30)
             }
             .overlay {
                 if items.isEmpty {
@@ -140,5 +147,51 @@ struct ItemTable: View {
 
     private func categoryName(_ item: CleanItem) -> String {
         model.cleaner(item.cleanerID)?.name ?? item.cleanerID
+    }
+}
+
+/// Removes just this one item, through the same confirmation sheet as Clean Selected.
+struct DeleteItemButton: View {
+    @EnvironmentObject var model: AppViewModel
+    let item: CleanItem
+
+    var body: some View {
+        Button(role: .destructive) { model.requestClean([item]) } label: {
+            Image(systemName: "trash")
+        }
+        .buttonStyle(.borderless)
+        .foregroundStyle(item.isCleanable ? .red : .secondary)
+        .disabled(!item.isCleanable || model.isCleaning)
+        .help(item.blockedReason ?? "Remove \(item.name)…")
+        .accessibilityLabel("Remove \(item.name)")
+    }
+}
+
+/// Right-click menu for a row.
+struct ItemMenu: View {
+    @EnvironmentObject var model: AppViewModel
+    let item: CleanItem
+
+    var body: some View {
+        Button("Remove \(item.name)…") { model.requestClean([item]) }
+            .disabled(!item.isCleanable || model.isCleaning)
+        Button(model.selection.contains(item.id) ? "Deselect" : "Select") { model.toggle(item) }
+            .disabled(!item.isCleanable)
+        if let url = item.location {
+            Divider()
+            Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            Button("Copy Path") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(url.path, forType: .string)
+            }
+        }
+        if case let .shell(tool, args, _, _) = item.action {
+            Divider()
+            Button("Copy Command") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(([tool] + args).map(ShellRunner.quote).joined(separator: " "),
+                                               forType: .string)
+            }
+        }
     }
 }

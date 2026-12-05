@@ -20,7 +20,7 @@ struct ConfirmationSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(dryRun ? "Simulate cleaning \(items.count) items?" : "Clean \(items.count) items?")
+            Text(title)
                 .font(.title2.bold())
             Text(summary).foregroundStyle(.secondary)
 
@@ -71,6 +71,11 @@ struct ConfirmationSheet: View {
         .padding(20)
         .frame(width: 640, height: 560)
         .onAppear { dryRun = settings.dryRun }
+    }
+
+    private var title: String {
+        let what = items.count == 1 ? "“\(items[0].name)”" : "\(items.count) items"
+        return dryRun ? "Simulate removing \(what)?" : "Remove \(what)?"
     }
 
     private var groupedIDs: [String] {
