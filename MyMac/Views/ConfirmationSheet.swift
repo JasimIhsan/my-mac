@@ -26,85 +26,124 @@ struct ConfirmationSheet: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.title2.bold())
-            Text(summary).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .top, spacing: 14) {
+                IconChip(systemName: dryRun ? "eye" : "trash", color: dryRun ? Theme.accent : Theme.danger, size: 44)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.system(size: 18, weight: .bold)).lineLimit(2)
+                    Text(summary).font(Theme.body).foregroundStyle(Theme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                VStack(alignment: .trailing, spacing: 1) {
+                    Text(ByteFormat.string(total)).font(Theme.number(22)).foregroundStyle(Theme.accentGradient)
+                    Text("\(items.count) item\(items.count == 1 ? "" : "s")").font(Theme.caption)
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .padding(20)
 
-            List {
-                ForEach(groupedIDs, id: \.self) { cleanerID in
-                    Section(model.cleaner(cleanerID)?.name ?? cleanerID) {
-                        ForEach(items.filter { $0.cleanerID == cleanerID }) { item in
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 1) {
-                                    Text(item.name)
-                                    Text(target(item)).font(.caption.monospaced()).foregroundStyle(.secondary)
-                                        .textSelection(.enabled).lineLimit(3)
-                                }
-                                Spacer()
-                                Text(item.sizeText).monospacedDigit()
-                                RiskBadge(risk: item.risk)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    ForEach(groupedIDs, id: \.self) { cleanerID in
+                        let group = items.filter { $0.cleanerID == cleanerID }
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack(spacing: 6) {
+                                Circle().fill(Theme.color(forCategory: cleanerID)).frame(width: 7, height: 7)
+                                Text((model.cleaner(cleanerID)?.name ?? cleanerID).uppercased())
+                                    .font(Theme.overline).tracking(0.6).foregroundStyle(Theme.textSecondary)
                             }
+                            VStack(spacing: 0) {
+                                ForEach(Array(group.enumerated()), id: \.element.id) { index, item in
+                                    if index > 0 { Rectangle().fill(Theme.stroke).frame(height: 1) }
+                                    HStack(alignment: .top, spacing: 10) {
+                                        VStack(alignment: .leading, spacing: 2) {
+                                            Text(item.name).font(.system(size: 12.5, weight: .medium))
+                                            Text(target(item)).font(.system(size: 10.5, design: .monospaced))
+                                                .foregroundStyle(Theme.textSecondary)
+                                                .textSelection(.enabled).lineLimit(3)
+                                        }
+                                        Spacer()
+                                        RiskBadge(risk: item.risk)
+                                        Text(item.sizeText).font(Theme.number(12.5, weight: .semibold))
+                                            .frame(minWidth: 70, alignment: .trailing)
+                                    }
+                                    .padding(.horizontal, 12).padding(.vertical, 8)
+                                }
+                            }
+                            .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.stroke))
                         }
                     }
                 }
-            }
-            .frame(minHeight: 220)
-
-            Toggle("Dry run (only log what would be removed)", isOn: $dryRun)
-
-            if let authNote {
-                Label(authNote, systemImage: "touchid")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            if let authError {
-                Label(authError, systemImage: "exclamationmark.triangle.fill")
-                    .font(.callout).foregroundStyle(.red)
+                .padding(.horizontal, 20).padding(.bottom, 12)
             }
 
-            if needsTyping {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("\(dangerItems.count) item(s) are marked Danger and can't be recovered (for example Docker volumes).",
-                          systemImage: "exclamationmark.octagon.fill")
-                        .foregroundStyle(.red)
-                    TextField("Type \(Self.confirmationWord) to confirm", text: $typed)
-                        .textFieldStyle(.roundedBorder)
-                        .frame(maxWidth: 260)
+            VStack(alignment: .leading, spacing: 10) {
+                Toggle(isOn: $dryRun) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("Dry run").font(Theme.headline)
+                        Text("Only log what would be removed.").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                .toggleStyle(.switch)
+
+                if let authNote {
+                    Label(authNote, systemImage: "touchid").font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                }
+                if let authError {
+                    Label(authError, systemImage: "exclamationmark.triangle.fill")
+                        .font(Theme.caption).foregroundStyle(Theme.danger)
+                }
+
+                if needsTyping {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Label("\(dangerItems.count) item(s) are marked Danger and can't be recovered (for example Docker volumes).",
+                              systemImage: "exclamationmark.octagon.fill")
+                            .font(Theme.caption.weight(.medium)).foregroundStyle(Theme.danger)
+                        TextField("Type \(Self.confirmationWord) to confirm", text: $typed)
+                            .textFieldStyle(.roundedBorder)
+                            .frame(maxWidth: 260)
+                    }
+                    .padding(12)
+                    .background(Theme.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                }
+
+                HStack(spacing: 10) {
+                    Spacer()
+                    if authenticating { ProgressView().controlSize(.small) }
+                    Button("Cancel", role: .cancel) { dismiss() }
+                        .buttonStyle(SecondaryButtonStyle())
+                        .keyboardShortcut(.cancelAction)
+                    if dryRun {
+                        Button("Simulate") { proceed(useTrash: settings.useTrash) }
+                            .buttonStyle(PrimaryButtonStyle())
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(!canProceed)
+                    } else if hasFiles {
+                        Button("Delete Permanently…") { proceed(useTrash: false) }
+                            .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+                            .disabled(!canProceed)
+                            .help("Removes the files for good. Asks for Touch ID or your password.")
+                        Button("Move to Trash") { proceed(useTrash: true) }
+                            .buttonStyle(PrimaryButtonStyle(tint: Theme.accent))
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(!canProceed)
+                            .help("Files stay recoverable until you empty the Trash.")
+                    } else {
+                        Button("Remove…") { proceed(useTrash: true) }
+                            .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
+                            .keyboardShortcut(.defaultAction)
+                            .disabled(!canProceed)
+                    }
                 }
             }
-
-            HStack {
-                Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
-                    .keyboardShortcut(.cancelAction)
-                if authenticating { ProgressView().controlSize(.small) }
-                if dryRun {
-                    Button("Simulate") { proceed(useTrash: settings.useTrash) }
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!canProceed)
-                } else if hasFiles {
-                    Button("Delete Permanently…") { proceed(useTrash: false) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
-                        .disabled(!canProceed)
-                        .help("Removes the files for good. Asks for Touch ID or your password.")
-                    Button("Move to Trash") { proceed(useTrash: true) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.accentColor)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!canProceed)
-                        .help("Files stay recoverable until you empty the Trash.")
-                } else {
-                    Button("Remove…") { proceed(useTrash: true) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(.red)
-                        .keyboardShortcut(.defaultAction)
-                        .disabled(!canProceed)
-                }
-            }
+            .padding(20)
+            .background(Theme.card)
+            .overlay(alignment: .top) { Rectangle().fill(Theme.stroke).frame(height: 1) }
         }
-        .padding(20)
-        .frame(width: 640, height: 560)
+        .frame(width: 660, height: 580)
+        .background(Theme.background)
         .onAppear { dryRun = settings.dryRun }
         .onChange(of: dryRun) { _ in authError = nil }
     }

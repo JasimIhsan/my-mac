@@ -14,15 +14,17 @@ struct InsightsAndItemsView: View {
         VStack(spacing: 0) {
             Picker("", selection: $tab) {
                 Text("What's inside").tag(Tab.breakdown)
-                Text("Removable (\(state.items.count) · \(ByteFormat.string(removableBytes)))").tag(Tab.removable)
+                Text("Removable · \(state.items.count) items · \(ByteFormat.string(removableBytes))").tag(Tab.removable)
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .padding(.horizontal).padding(.bottom, 8)
+            .fixedSize()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 24).padding(.bottom, 12)
 
             switch tab {
             case .breakdown: InsightList(insights: state.insights, isScanning: state.isScanning)
-            case .removable: ItemTable(items: state.items, showCategory: false)
+            case .removable: ItemList(items: state.items, showCategory: false)
             }
         }
     }
@@ -35,26 +37,49 @@ struct InsightList: View {
     private var largest: Int64 { insights.compactMap(\.size).max() ?? 1 }
 
     var body: some View {
-        List {
-            ForEach(insights) { insight in
-                if insight.children.isEmpty {
-                    InsightRow(insight: insight, largest: largest)
-                } else {
-                    DisclosureGroup {
-                        ForEach(insight.children) { child in
-                            InsightRow(insight: child, largest: insight.size ?? largest, compact: true)
-                        }
-                    } label: {
-                        InsightRow(insight: insight, largest: largest)
+        if insights.isEmpty {
+            EmptyState(icon: "chart.bar", title: isScanning ? "Measuring…" : "Nothing measured yet", loading: isScanning)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    ForEach(insights) { insight in
+                        InsightCard(insight: insight, largest: largest)
                     }
                 }
+                .padding(.horizontal, 24).padding(.bottom, 16)
             }
         }
-        .overlay {
-            if insights.isEmpty {
-                if isScanning { ProgressView("Measuring…") } else { Text("Nothing measured yet").foregroundStyle(.secondary) }
+    }
+}
+
+private struct InsightCard: View {
+    let insight: StorageInsight
+    let largest: Int64
+    @State private var expanded = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 8) {
+                InsightRow(insight: insight, largest: largest)
+                if !insight.children.isEmpty {
+                    Button { withAnimation(.easeOut(duration: 0.15)) { expanded.toggle() } } label: {
+                        Image(systemName: "chevron.right").rotationEffect(.degrees(expanded ? 90 : 0))
+                    }
+                    .buttonStyle(GhostIconButtonStyle())
+                    .help(expanded ? "Hide details" : "Show what's inside")
+                }
+            }
+            if expanded {
+                VStack(spacing: 6) {
+                    ForEach(insight.children) { child in
+                        InsightRow(insight: child, largest: insight.size ?? largest, compact: true)
+                    }
+                }
+                .padding(.top, 10).padding(.leading, 14)
+                .overlay(alignment: .leading) { Rectangle().fill(Theme.stroke).frame(width: 2).padding(.top, 10) }
             }
         }
+        .card(padding: 14)
     }
 }
 
@@ -70,49 +95,33 @@ struct InsightRow: View {
 
     private var handlingColor: Color {
         switch insight.handling {
-        case .removableHere: return .green
-        case .otherCategory: return .blue
-        case .automatic, .manual: return .secondary
+        case .removableHere: return Theme.safe
+        case .otherCategory: return Theme.accent
+        case .automatic, .manual: return Theme.textTertiary
         }
     }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
-                    Text(insight.title).font(compact ? .callout : .body.weight(.medium))
-                    if !compact {
-                        Text(insight.handling.label)
-                            .font(.caption2.weight(.semibold))
-                            .padding(.horizontal, 6).padding(.vertical, 1)
-                            .foregroundStyle(handlingColor)
-                            .background(handlingColor.opacity(0.15), in: Capsule())
-                    }
+        HStack(alignment: .center, spacing: 14) {
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(spacing: 8) {
+                    Text(insight.title).font(compact ? Theme.body : .system(size: 13.5, weight: .semibold))
+                    if !compact { Pill(text: insight.handling.label, color: handlingColor) }
                 }
                 Text(insight.explanation)
-                    .font(.caption).foregroundStyle(.secondary).lineLimit(compact ? 1 : 3)
+                    .font(Theme.caption).foregroundStyle(Theme.textSecondary).lineLimit(compact ? 1 : 3)
                     .truncationMode(.middle)
-                GeometryReader { geo in
-                    ZStack(alignment: .leading) {
-                        Capsule().fill(.quaternary)
-                        Capsule().fill(handlingColor.opacity(0.7)).frame(width: geo.size.width * fraction)
-                    }
-                }
-                .frame(height: 4)
+                MeterBar(fraction: fraction, color: handlingColor, height: compact ? 3 : 5)
             }
-            Spacer(minLength: 12)
             VStack(alignment: .trailing, spacing: 4) {
-                Text(insight.sizeText).monospacedDigit().font(compact ? .callout : .body.weight(.semibold))
+                Text(insight.sizeText).font(Theme.number(compact ? 12.5 : 15, weight: .semibold))
                     .help(insight.sizeIsPartial ? "Some folders couldn't be read without Full Disk Access." : "")
                 if let path = insight.path {
-                    Button("Show in Finder") {
-                        NSWorkspace.shared.activateFileViewerSelecting([path])
-                    }
-                    .buttonStyle(.link).font(.caption)
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([path]) }
+                        .buttonStyle(.plain).font(Theme.caption).foregroundStyle(Theme.accent)
                 }
             }
-            .frame(minWidth: 90, alignment: .trailing)
+            .frame(minWidth: 96, alignment: .trailing)
         }
-        .padding(.vertical, compact ? 2 : 4)
     }
 }

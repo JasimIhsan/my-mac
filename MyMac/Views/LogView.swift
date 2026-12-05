@@ -11,24 +11,26 @@ struct LogView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Toggle("Errors only", isOn: $errorsOnly)
+            HStack(spacing: 10) {
+                Toggle("Errors only", isOn: $errorsOnly).toggleStyle(.switch).controlSize(.small)
                 Spacer()
                 Button("Copy All") {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(log.plainText, forType: .string)
                 }
-                Button("Clear") { log.clear() }
+                .buttonStyle(SecondaryButtonStyle())
+                Button("Clear") { log.clear() }.buttonStyle(SecondaryButtonStyle(tint: Theme.danger))
             }
-            .padding(8)
-            Divider()
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .background(Theme.card)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(shown) { entry in
                             HStack(alignment: .top, spacing: 8) {
                                 Text(entry.date.formatted(date: .omitted, time: .standard))
-                                    .foregroundStyle(.tertiary)
+                                    .foregroundStyle(Theme.textTertiary)
                                 Text(entry.text)
                                     .foregroundStyle(color(entry.kind))
                                     .textSelection(.enabled)
@@ -38,8 +40,9 @@ struct LogView: View {
                             .id(entry.id)
                         }
                     }
-                    .padding(8)
+                    .padding(12)
                 }
+                .background(Theme.inset)
                 .onChange(of: log.entries.count) { _ in
                     if let last = shown.last { proxy.scrollTo(last.id, anchor: .bottom) }
                 }
@@ -49,11 +52,11 @@ struct LogView: View {
 
     private func color(_ kind: LogEntry.Kind) -> Color {
         switch kind {
-        case .command: return .accentColor
+        case .command: return Theme.accent
         case .stdout: return .primary
-        case .stderr: return .orange
-        case .info: return .secondary
-        case .error: return .red
+        case .stderr: return Theme.caution
+        case .info: return Theme.textSecondary
+        case .error: return Theme.danger
         }
     }
 }

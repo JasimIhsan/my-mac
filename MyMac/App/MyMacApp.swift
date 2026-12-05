@@ -10,7 +10,7 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
                 .environmentObject(model.history)
-                .frame(minWidth: 900, minHeight: 560)
+                .frame(minWidth: 980, minHeight: 600)
                 .task {
                     // Scan on launch, but not when the app is only hosting unit tests.
                     let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
@@ -18,6 +18,8 @@ struct MyMacApp: App {
                     if !underTests { model.updater.check() }
                 }
         }
+        .defaultSize(width: 1220, height: 800)
+        .windowToolbarStyle(.unified(showsTitle: false))
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {

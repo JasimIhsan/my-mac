@@ -11,7 +11,7 @@ struct UpdateToolbarButton: View {
             if !updater.isBusy { updater.check() }
         } label: {
             Label("Update", systemImage: updater.isAvailable ? "arrow.down.circle.fill" : "arrow.down.circle")
-                .foregroundStyle(updater.isAvailable ? Color.accentColor : Color.primary)
+                .foregroundStyle(updater.isAvailable ? Theme.accent : Color.primary)
         }
         .help(updater.isAvailable ? "An update is ready: build and install it" : "Check for updates")
     }
@@ -31,16 +31,16 @@ struct UpdateSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 12) {
-                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 52, height: 52)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Update My Mac").font(.title2.bold())
+            HStack(spacing: 14) {
+                Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Update My Mac").font(.system(size: 18, weight: .bold))
                     Text("Version \(UpdaterModel.version) · \(updater.installedDescription)")
-                        .font(.callout).foregroundStyle(.secondary)
+                        .font(Theme.body).foregroundStyle(Theme.textSecondary)
                 }
             }
 
-            GroupBox {
+            VStack {
                 VStack(alignment: .leading, spacing: 6) {
                     LabeledContent("Source folder") {
                         Text(updater.sourceURL.map(AppSettings.abbreviate) ?? "Not set")
@@ -55,29 +55,34 @@ struct UpdateSheet: View {
                         LabeledContent("Checked") { Text(DateText.relative(checked)) }
                     }
                 }
-                .font(.callout)
+                .font(Theme.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .card(padding: 12)
 
             statusView
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
-            HStack {
+            HStack(spacing: 10) {
                 Button("Show Log") { openWindow(id: "log") }
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent).font(Theme.body)
                 Spacer()
                 Button("Close") { updater.showSheet = false }
+                    .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
                     .disabled(isInstalling)
                 Button("Check Again") { updater.check() }
+                    .buttonStyle(SecondaryButtonStyle())
                     .disabled(updater.isBusy)
                 Button(updateTitle) { updater.update() }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(PrimaryButtonStyle())
                     .keyboardShortcut(.defaultAction)
                     .disabled(updater.isBusy || updater.sourceURL == nil || isNoSource)
             }
         }
-        .padding(20)
+        .padding(22)
         .frame(width: 560, height: 480)
+        .background(Theme.background)
     }
 
     @ViewBuilder private var statusView: some View {
@@ -86,10 +91,10 @@ struct UpdateSheet: View {
             HStack { ProgressView().controlSize(.small); Text("Checking the source folder…") }
         case .upToDate:
             Label("My Mac is up to date with its source folder.", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.green)
+                .foregroundStyle(Theme.safe)
         case .available:
             VStack(alignment: .leading, spacing: 8) {
-                Label(availableTitle, systemImage: "arrow.down.circle.fill").foregroundStyle(Color.accentColor)
+                Label(availableTitle, systemImage: "arrow.down.circle.fill").foregroundStyle(Theme.accent)
                 if !updater.newCommits.isEmpty {
                     List(updater.newCommits, id: \.self) { line in
                         Text(line).font(.callout.monospaced()).lineLimit(1).truncationMode(.tail)
@@ -101,15 +106,15 @@ struct UpdateSheet: View {
             }
         case .noSource(let message):
             VStack(alignment: .leading, spacing: 8) {
-                Label(message, systemImage: "folder.badge.questionmark").foregroundStyle(.orange)
-                Button("Choose Source Folder…") { chooseSource() }
+                Label(message, systemImage: "folder.badge.questionmark").foregroundStyle(Theme.caution)
+                Button("Choose Source Folder…") { chooseSource() }.buttonStyle(SecondaryButtonStyle())
             }
         case .updating(let step):
             VStack(alignment: .leading, spacing: 8) {
                 ForEach(UpdaterModel.Step.allCases) { s in
                     HStack(spacing: 8) {
                         if s.rawValue < step.rawValue {
-                            Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                            Image(systemName: "checkmark.circle.fill").foregroundStyle(Theme.safe)
                         } else if s == step {
                             ProgressView().controlSize(.small)
                         } else {
@@ -121,7 +126,7 @@ struct UpdateSheet: View {
             }
         case .failed(let message):
             Label(message, systemImage: "exclamationmark.triangle.fill")
-                .foregroundStyle(.red).lineLimit(6)
+                .foregroundStyle(Theme.danger).lineLimit(6)
         }
     }
 

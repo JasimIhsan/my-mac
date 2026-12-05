@@ -9,16 +9,19 @@ struct ContentView: View {
     var body: some View {
         NavigationSplitView {
             SidebarView(selection: $sidebar)
-                .navigationSplitViewColumnWidth(min: 210, ideal: 240)
+                .navigationSplitViewColumnWidth(min: 250, ideal: 270, max: 340)
         } detail: {
             VStack(spacing: 0) {
                 banners
                 detail
-                Divider()
-                FooterView()
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Theme.background)
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if showsActionBar { ActionBar().padding(.horizontal, 20).padding(.bottom, 14).padding(.top, 6) }
+            }
         }
+        .navigationTitle("")
         .toolbar { toolbar }
         .modifier(UpdateSheetHost(updater: model.updater))
         .sheet(item: $model.pendingClean) { pending in
@@ -36,7 +39,7 @@ struct ContentView: View {
 
     @ViewBuilder private var banners: some View {
         VStack(spacing: 8) {
-            if settings.dryRun {
+            if settings.dryRun && showsActionBar {
                 Banner(style: .info, title: "Dry run is on",
                        message: "Cleaning only shows what would be removed. Nothing is deleted until you turn dry run off.",
                        actionTitle: "Turn Off", action: { settings.dryRun = false })
@@ -50,7 +53,15 @@ struct ContentView: View {
                     .help(model.deniedPaths.prefix(10).joined(separator: "\n"))
             }
         }
-        .padding(.horizontal).padding(.top, settings.dryRun || model.showFullDiskAccessBanner ? 10 : 0)
+        .padding(.horizontal, 20)
+        .padding(.top, (settings.dryRun && showsActionBar) || model.showFullDiskAccessBanner ? 14 : 0)
+    }
+
+    private var showsActionBar: Bool {
+        switch sidebar {
+        case .history, .uninstaller: return false
+        default: return true
+        }
     }
 
     @ViewBuilder private var detail: some View {
@@ -69,27 +80,13 @@ struct ContentView: View {
     }
 
     @ToolbarContentBuilder private var toolbar: some ToolbarContent {
-        ToolbarItem(placement: .navigation) {
-            VStack(alignment: .leading, spacing: 0) {
-                Text(ByteFormat.string(model.totalReclaimable)).font(.headline.monospacedDigit())
-                Text(model.isScanning ? "Scanning…" : "reclaimable").font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.horizontal, 6)
-        }
         ToolbarItemGroup(placement: .primaryAction) {
-            if model.isScanning {
-                ProgressView(value: model.scanProgress).progressViewStyle(.circular).controlSize(.small)
+            Button { model.rescan() } label: {
+                Label("Rescan", systemImage: "arrow.clockwise")
             }
-            Button { model.rescan() } label: { Label("Rescan", systemImage: "arrow.clockwise") }
-                .disabled(model.isScanning || model.isCleaning)
-                .help("Scan every category again")
-            Button { model.smartClean() } label: { Label("Smart Clean", systemImage: "sparkles") }
-                .disabled(model.isScanning || model.isCleaning)
-                .help("Select only Safe items and review them before cleaning")
-            Button { model.cleanSelected() } label: { Label("Clean Selected", systemImage: "trash") }
-                .disabled(model.selectedItems.isEmpty || model.isCleaning)
-                .help("Review and clean the selected items")
-            Button { openWindow(id: "log") } label: { Label("Log", systemImage: "terminal") }
+            .disabled(model.isScanning || model.isCleaning)
+            .help("Scan every category again (⌘R)")
+            Button { openWindow(id: "log") } label: { Label("Log", systemImage: "text.alignleft") }
                 .help("Every command run and its output")
             UpdateToolbarButton(updater: model.updater)
         }
@@ -120,28 +117,52 @@ struct ContentView: View {
     }
 }
 
-struct FooterView: View {
+/// Floating bar with the current selection and the clean button.
+struct ActionBar: View {
     @EnvironmentObject var model: AppViewModel
     @EnvironmentObject var settings: AppSettings
 
     var body: some View {
-        HStack(spacing: 12) {
-            if model.isCleaning {
-                ProgressView().controlSize(.small)
-                Text("Cleaning…").foregroundStyle(.secondary)
+        let count = model.selectedItems.count
+        HStack(spacing: 14) {
+            ZStack {
+                Circle().fill(Theme.accent.opacity(0.14))
+                if model.isCleaning {
+                    ProgressView().controlSize(.small)
+                } else {
+                    Text("\(count)").font(Theme.number(13)).foregroundStyle(Theme.accent)
+                        .lineLimit(1).minimumScaleFactor(0.6).padding(4)
+                }
             }
-            Text("\(model.selectedItems.count) selected")
-                .foregroundStyle(.secondary)
+            .frame(width: 34, height: 34)
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 6) {
+                    Text(model.isCleaning ? "Cleaning…" : (count == 1 ? "1 item selected" : "\(count) items selected"))
+                        .font(Theme.caption).foregroundStyle(Theme.textSecondary)
+                    if settings.dryRun { Pill(text: "DRY RUN", color: Theme.accent) }
+                }
+                HStack(alignment: .firstTextBaseline, spacing: 5) {
+                    Text(ByteFormat.string(model.selectedBytes)).font(Theme.number(17))
+                    Text(model.selectionUsesTrash ? "after emptying the Trash" : "to free")
+                        .font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                }
+            }
             Spacer()
-            if settings.dryRun {
-                Text("DRY RUN").font(.caption.bold()).padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(.blue.opacity(0.15), in: Capsule()).foregroundStyle(.blue)
+            Button("Deselect All") { model.setSelection(model.allItems, selected: false) }
+                .buttonStyle(SecondaryButtonStyle())
+                .disabled(count == 0 || model.isCleaning)
+            Button { model.cleanSelected() } label: {
+                Label(settings.dryRun ? "Review & Simulate" : "Review & Clean", systemImage: "trash")
             }
-            Text("Will free ") + Text(ByteFormat.string(model.selectedBytes)).bold()
-                + Text(model.selectionUsesTrash ? " (after emptying Trash)" : "")
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(count == 0 || model.isCleaning)
+            .keyboardShortcut(.delete, modifiers: .command)
+            .help("Review the selected items before anything is removed (⌘⌫)")
         }
-        .font(.callout.monospacedDigit())
-        .padding(.horizontal).padding(.vertical, 8)
-        .background(.bar)
+        .padding(.leading, 12).padding(.trailing, 12).padding(.vertical, 10)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.stroke))
+        .shadow(color: .black.opacity(0.12), radius: 16, y: 6)
     }
 }
