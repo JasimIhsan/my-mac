@@ -116,18 +116,7 @@ final class XcodeCleaner: Cleaner, @unchecked Sendable {
     }
 
     /// "17.4.1 (21E236)" style folder names, compared by their numeric version.
-    static func compareVersions(_ a: String, _ b: String) -> Bool {
-        func parts(_ s: String) -> [Int] {
-            let head = s.split(separator: " ").first.map(String.init) ?? s
-            return head.split(separator: ".").map { Int($0) ?? 0 }
-        }
-        let pa = parts(a), pb = parts(b)
-        for i in 0..<max(pa.count, pb.count) {
-            let x = i < pa.count ? pa[i] : 0, y = i < pb.count ? pb[i] : 0
-            if x != y { return x < y }
-        }
-        return false
-    }
+    static func compareVersions(_ a: String, _ b: String) -> Bool { VersionCompare.less(a, b) }
 
     private func unavailableSimulators() async -> CleanItem? {
         guard env.shell.which("xcrun") != nil else { return nil }

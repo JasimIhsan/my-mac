@@ -27,6 +27,8 @@ final class ShellRunner: @unchecked Sendable {
             "\(home)/.docker/bin", "\(home)/.orbstack/bin",
             "/Applications/Docker.app/Contents/Resources/bin",
             "\(home)/.cargo/bin", "\(home)/.local/bin", "\(home)/Library/pnpm",
+            "\(home)/.pyenv/shims", "/Library/Frameworks/Python.framework/Versions/Current/bin",
+            "\(home)/.pub-cache/bin", "\(home)/fvm/default/bin",
             "/usr/bin", "/bin", "/usr/sbin", "/sbin",
         ]
     }()

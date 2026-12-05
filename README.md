@@ -53,6 +53,7 @@ Local builds are ad-hoc signed with the hardened runtime on. To ship it, set a D
   - it is a protected location (`/`, `/System`, `~`, `~/Library`, `~/Documents`, `~/Developer`, …);
   - for node_modules, it isn't named `node_modules`.
 - **Trash or permanent.** With "Move to Trash" on (the default), files go to the Trash through `NSWorkspace.recycle`, and the footer says the space comes back after you empty the Trash.
+- **Tool-reported folders are only trusted inside your home folder.** This covers `brew --cache`, `pip3 cache dir` and `pnpm store path`.
 - **Tool commands bypass the Trash.** Some items are removed by the tool's own command (`docker`, `npm cache clean`, `xcrun simctl`…). The confirmation sheet shows the exact command for each of them.
 - **Confirmation sheet.** It lists every item and target before anything happens. Items marked **Danger** (Docker volumes) need you to type `DELETE`.
 - **Log.** The Log window (toolbar → Log) shows every command run, its output, and every file deletion or refusal.
@@ -65,8 +66,8 @@ Local builds are ad-hoc signed with the hardened runtime on. To ship it, set a D
 | **npm / Yarn / pnpm** | `~/.npm/_cacache`, `~/Library/Caches/Yarn`, `~/.yarn/berry/cache`, the pnpm store (`pnpm store path`, default `~/Library/pnpm/store`) | `npm cache clean --force`, `yarn cache clean` (Yarn 1), `pnpm store prune`. If the tool isn't installed, the cache folder is deleted instead. The Yarn Berry cache is deleted directly. | Safe |
 | **node_modules** | Recursively searches the scan folders (default `~/Developer`, `~/Projects`, `~/Documents`). Skips nested `node_modules`, hidden folders, `Library`, `.git`, `Pods`, build output, and iCloud-only files. | The `node_modules` folder of each selected project. | Safe. Pre-selected only when the project (its `package.json`, lockfile or `.git` state) hasn't changed for 30+ days; the number of days is a setting. |
 | **Xcode** | `~/Library/Developer/Xcode/DerivedData/*`, `Archives/*/*.xcarchive`, `{iOS,watchOS,tvOS,visionOS,macOS} DeviceSupport/*`, `~/Library/Developer/CoreSimulator/Caches`, `xcrun simctl list devices unavailable -j` | Those folders, plus `xcrun simctl delete unavailable`. | DerivedData, device support (the newest version per platform isn't pre-selected), simulator caches and unavailable simulators are Safe. Archives are Caution and never pre-selected (they hold dSYMs). |
-| **Android / Gradle** | *Not implemented yet.* Planned: `~/.gradle/caches`, `~/.android/cache`, old AVDs (Caution) | — | — |
-| **Other tools** | *Not implemented yet.* Planned: Homebrew (`brew cleanup -s`), CocoaPods cache, pip cache, Cargo `target/` folders, Flutter/Dart pub cache, JetBrains caches | — | — |
+| **Android / Gradle** | `~/.gradle/caches` (or `$GRADLE_USER_HOME`), `~/.gradle/wrapper/dists/*`, `~/.android/cache`, `~/Library/Caches/Google/AndroidStudio*`, `~/.android/avd/*.avd` (or `$ANDROID_AVD_HOME`) | Those folders. An emulator's `.avd` folder and its `.ini` file are removed together, and only if both paths pass validation. | Gradle caches, the SDK cache, Gradle downloads and Android Studio caches are Safe. The Gradle caches aren't pre-selected while a Gradle daemon is running. The newest Gradle download per major version and the newest Android Studio cache aren't pre-selected. Emulators are Caution and never pre-selected. |
+| **Other tools** | Homebrew cache (`brew --cache`), `~/Library/Caches/CocoaPods`, pip cache (`pip3 cache dir`), `~/.pub-cache` (or `$PUB_CACHE`), `~/Library/Caches/JetBrains/*`, and Cargo `target/` folders next to a `Cargo.toml` under the scan folders | `brew cleanup -s` (also removes outdated formula versions). `pod cache clean --all` and `pip3 cache purge`, deleting the folder if the tool isn't installed. `dart pub cache clean --force`, deleting `~/.pub-cache/hosted` if Dart isn't installed. JetBrains cache folders and Cargo `target/` folders are deleted. | Pub cache is Caution and not pre-selected, because it also holds globally activated Dart tools. The rest are Safe. Older JetBrains versions are pre-selected; the newest per IDE isn't. Cargo folders are pre-selected using the same 30-day rule as node_modules (`Cargo.toml`, `Cargo.lock`, `.git`). |
 
 ### About the sizes
 
@@ -92,8 +93,9 @@ project.yml                 XcodeGen spec
 MyMac/App                   App entry, windows, menu bar extra
 MyMac/Core                  Cleaner protocol, ShellRunner, PathValidator, SizeCalculator,
                             SizeParser, DockerParser, settings, log, history
-MyMac/Cleaners              One file per cleaner (Android and Other tools are stubs)
+MyMac/Cleaners              One file per cleaner
 MyMac/ViewModels            AppViewModel (scanning, selection, cleaning)
 MyMac/Views                 SwiftUI views
-MyMacTests                  Size parsing, Docker parsing, path validation, node_modules search
+MyMacTests                  Size parsing, Docker parsing, path validation, project folder search,
+                            Gradle/IDE version parsing, grouped and dry-run deletion
 ```

@@ -34,6 +34,8 @@ enum SafetyStatus: Hashable, Sendable {
 enum CleanAction: Hashable, Sendable {
     /// Delete a file or folder (Trash or permanent, per settings) after validation.
     case delete(URL)
+    /// Delete several paths that belong together (e.g. an emulator's .avd folder and its .ini file).
+    case deletePaths([URL])
     /// Run a tool. If the tool isn't installed and `fallbackDelete` is set, delete that path instead.
     /// `measure` is re-measured afterwards to work out how much was actually freed.
     case shell(tool: String, args: [String], fallbackDelete: URL?, measure: URL?)
@@ -63,7 +65,7 @@ struct CleanItem: Identifiable, Hashable, Sendable {
     /// True when removing the item goes through the file system (and so through the Trash setting).
     var isFileDeletion: Bool {
         switch action {
-        case .delete: return true
+        case .delete, .deletePaths: return true
         case .shell: return false
         }
     }

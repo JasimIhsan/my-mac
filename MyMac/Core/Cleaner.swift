@@ -113,6 +113,12 @@ final class CleanerEnvironment: @unchecked Sendable {
                 case .delete(let url):
                     freed = try await delete(url, validator: validator, requiredName: requiredName,
                                              knownSize: item.size, dryRun: dryRun)
+                case .deletePaths(let urls):
+                    // Validate all first, so a refused path stops the whole group before anything is removed.
+                    for url in urls { _ = try validator.validate(url, requiredName: nil) }
+                    var sum: Int64 = 0
+                    for url in urls { sum += try await delete(url, validator: validator, dryRun: dryRun) }
+                    freed = sum
                 case let .shell(tool, args, fallback, measureURL):
                     freed = try await runShell(item: item, tool: tool, args: args, fallback: fallback,
                                                measureURL: measureURL, validator: validator, dryRun: dryRun)

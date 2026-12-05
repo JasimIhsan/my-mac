@@ -32,7 +32,7 @@ struct ConfirmationSheet: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(item.name)
                                     Text(target(item)).font(.caption.monospaced()).foregroundStyle(.secondary)
-                                        .textSelection(.enabled).lineLimit(2)
+                                        .textSelection(.enabled).lineLimit(3)
                                 }
                                 Spacer()
                                 Text(item.sizeText).monospacedDigit()
@@ -100,6 +100,8 @@ struct ConfirmationSheet: View {
         switch item.action {
         case .delete(let url):
             return AppSettings.abbreviate(url)
+        case .deletePaths(let urls):
+            return urls.map(AppSettings.abbreviate).joined(separator: "\n")
         case let .shell(tool, args, fallback, _):
             let cmd = ([tool] + args).map(ShellRunner.quote).joined(separator: " ")
             return fallback.map { "\(cmd)  (or delete \(AppSettings.abbreviate($0)) if \(tool) isn't installed)" } ?? cmd
