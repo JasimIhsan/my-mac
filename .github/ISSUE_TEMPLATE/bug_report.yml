@@ -1,0 +1,48 @@
+name: Bug report
+description: Something doesn't work, or My Mac removed or offered something it shouldn't have.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Scanning / sizes
+        - Cleaning (Docker, npm, node_modules, Xcode, Android, other tools, System Data)
+        - Uninstaller
+        - Updater / install script
+        - Menu bar extra
+        - Other
+    validations:
+      required: true
+  - type: checkboxes
+    id: deletion
+    attributes:
+      label: Data safety
+      options:
+        - label: My Mac deleted, or offered to delete, something it shouldn't have
+  - type: input
+    id: version
+    attributes:
+      label: My Mac version and build
+      description: From the Update window, for example "0.1.0 · d185d5c".
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: macOS 15.2
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: Relevant lines from the Log window (toolbar → Log). Remove anything private first.
+      render: text

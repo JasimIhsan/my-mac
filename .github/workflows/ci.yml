@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Build and run tests
+        run: |
+          xcodebuild test \
+            -project MyMac.xcodeproj \
+            -scheme MyMac \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            -quiet
+
+      - name: Build Release
+        run: |
+          xcodebuild build \
+            -project MyMac.xcodeproj \
+            -scheme MyMac \
+            -configuration Release \
+            -derivedDataPath build \
+            -quiet \
+            MYMAC_BUILD_COMMIT="${{ github.sha }}"
