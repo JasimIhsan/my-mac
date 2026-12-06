@@ -14,6 +14,13 @@ struct CategoryState {
     var cleanableBytes: Int64 { items.filter(\.isCleanable).reduce(0) { $0 + $1.size } }
 }
 
+struct QuickCleanReport: Equatable {
+    let date: Date
+    let freedBytes: Int64
+    let itemCount: Int
+    let failureCount: Int
+}
+
 struct PendingClean: Identifiable {
     let id = UUID()
     let items: [CleanItem]
@@ -24,6 +31,7 @@ enum SidebarSelection: Hashable {
     case category(String)
     case history
     case uninstaller
+    case storage
     case activity(ActivityPage)
 }
 
@@ -36,6 +44,7 @@ final class AppViewModel: ObservableObject {
     let uninstaller: UninstallerModel
     let updater: UpdaterModel
     let activity: ActivityModel
+    let storage = StorageModel()
     private let permissions = PermissionTracker()
 
     @Published var states: [String: CategoryState] = [:]
@@ -47,6 +56,9 @@ final class AppViewModel: ObservableObject {
     @Published var pendingClean: PendingClean?
     @Published var isCleaning = false
     @Published var lastResult: CleanResult?
+    /// What the last Quick Clean did; shown in the menu bar and on the Storage page.
+    @Published var lastQuickClean: QuickCleanReport?
+    private var quickCleanInProgress = false
 
     private var scanTask: Task<Void, Never>?
 
@@ -167,6 +179,23 @@ final class AppViewModel: ObservableObject {
 
     func cleanSelected() { requestClean(selectedItems) }
 
+    // MARK: Quick Clean
+
+    /// Caches that are safe to remove without review.
+    var quickCleanItems: [CleanItem] { QuickClean.items(in: allItems) }
+    var quickCleanBytes: Int64 { quickCleanItems.reduce(0) { $0 + $1.size } }
+    var canQuickClean: Bool { !isScanning && !isCleaning && !quickCleanItems.isEmpty }
+
+    /// Removes the safe caches right away. They are deleted for good, not moved to the Trash,
+    /// because the Trash wouldn't give the space back and every one of them is rebuilt by its app.
+    func quickCleanCaches() {
+        let items = quickCleanItems
+        guard canQuickClean else { return }
+        quickCleanInProgress = true
+        log.append(LogEntry(kind: .info, text: "Quick Clean: \(items.count) safe caches (\(ByteFormat.string(quickCleanBytes)))"))
+        performClean(items, dryRun: false, useTrash: false)
+    }
+
     func requestClean(_ items: [CleanItem]) {
         guard !items.isEmpty, !isCleaning else { return }
         pendingClean = PendingClean(items: items.sorted { ($0.cleanerID, $1.size) < ($1.cleanerID, $0.size) })
@@ -199,7 +228,15 @@ final class AppViewModel: ObservableObject {
 
     private func finishClean(_ result: CleanResult, cleanerIDs: Set<String>) {
         isCleaning = false
-        lastResult = result
+        if quickCleanInProgress {
+            // The menu bar and Storage page show this; no dialog for a one-click action.
+            quickCleanInProgress = false
+            lastQuickClean = QuickCleanReport(date: Date(), freedBytes: result.freedBytes,
+                                              itemCount: result.cleaned.count, failureCount: result.failures.count)
+            storage.refreshDisk()
+        } else {
+            lastResult = result
+        }
         let names = Dictionary(uniqueKeysWithValues: cleaners.map { ($0.id, $0.name) })
         history.add(HistoryEntry(
             date: Date(), dryRun: result.dryRun, freedBytes: result.freedBytes,

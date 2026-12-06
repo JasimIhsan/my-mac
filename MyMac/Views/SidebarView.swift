@@ -13,6 +13,9 @@ struct SidebarView: View {
                            detail: .size(model.totalReclaimable), scanning: model.isScanning,
                            isSelected: isSelected(.all)) { selection = .all }
 
+                SidebarRow(title: "Storage", icon: "internaldrive.fill", color: Theme.color(forStorage: .applications),
+                           detail: .none, isSelected: isSelected(.storage)) { selection = .storage }
+
                 sectionTitle("Cleaners")
                 ForEach(model.cleaners, id: \.id) { cleaner in
                     let state = model.states[cleaner.id] ?? CategoryState()

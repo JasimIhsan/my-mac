@@ -23,6 +23,9 @@ struct MenuBarView: View {
                 }
             }
 
+            QuickCleanSection(storage: model.storage)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+
             ActivityMenuSection(activity: model.activity)
             Rectangle().fill(Theme.stroke).frame(height: 1)
 
@@ -73,6 +76,49 @@ struct MenuBarView: View {
     private func showMainWindow() {
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+/// Free disk space and the one-click cache clean for when the disk is nearly full.
+private struct QuickCleanSection: View {
+    @EnvironmentObject var model: AppViewModel
+    @ObservedObject var storage: StorageModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let disk = storage.disk {
+                HStack(alignment: .firstTextBaseline) {
+                    Text("DISK").font(Theme.overline).tracking(0.8).foregroundStyle(Theme.textSecondary)
+                    Spacer()
+                    Text("\(ByteFormat.string(disk.available)) free of \(ByteFormat.string(disk.total))")
+                        .font(Theme.number(11.5, weight: .medium))
+                        .foregroundStyle(disk.usedFraction > 0.9 ? Theme.danger : Theme.textSecondary)
+                }
+                MeterBar(fraction: disk.usedFraction, color: disk.usedFraction > 0.9 ? Theme.danger : Theme.accent, height: 5)
+            }
+            Button { model.quickCleanCaches() } label: {
+                HStack {
+                    Image(systemName: "bolt.fill")
+                    Text(label).lineLimit(1)
+                }
+                .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(PrimaryButtonStyle(tint: Theme.color(forStorage: .caches)))
+            .disabled(!model.canQuickClean)
+            .help("Removes safe caches for good, without a review. Apps and tools rebuild them on their own.")
+            if let report = model.lastQuickClean, !model.isCleaning {
+                Text("Freed \(ByteFormat.string(report.freedBytes)) \(report.date.formatted(.relative(presentation: .named)))"
+                     + (report.failureCount > 0 ? " · \(report.failureCount) failed" : ""))
+                    .font(Theme.caption).foregroundStyle(report.failureCount > 0 ? Theme.caution : Theme.safe)
+            }
+        }
+        .onAppear { storage.refreshDisk() }
+    }
+
+    private var label: String {
+        if model.isCleaning { return "Cleaning…" }
+        if model.isScanning { return "Looking for caches…" }
+        return model.quickCleanBytes > 0 ? "Quick Clean · \(ByteFormat.string(model.quickCleanBytes))" : "No safe caches to clean"
     }
 }
 

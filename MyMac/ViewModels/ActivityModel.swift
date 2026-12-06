@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import UserNotifications
 
 enum ActivityPage: String, CaseIterable, Hashable {
     case overview, processes, ports, history
@@ -86,7 +87,34 @@ final class ActivityModel: ObservableObject {
         didSet { defaults.set(historyDays, forKey: Key.days); store.prune(keepingDays: historyDays) }
     }
 
+    // Warnings
+    @Published var alertsEnabled: Bool {
+        didSet { defaults.set(alertsEnabled, forKey: Key.alerts); alertSettingsChanged(); wake() }
+    }
+    @Published var notificationsEnabled: Bool {
+        didSet {
+            defaults.set(notificationsEnabled, forKey: Key.notify)
+            if notificationsEnabled { Task { _ = await notifier.requestAuthorization() } }
+        }
+    }
+    /// Percent of memory in use that triggers a warning (50–99).
+    @Published var ramThresholdPercent: Int {
+        didSet { defaults.set(ramThresholdPercent, forKey: Key.ram); alertSettingsChanged() }
+    }
+    /// Percent of CPU, held for a few samples, that triggers a warning (50–100).
+    @Published var cpuThresholdPercent: Int {
+        didSet { defaults.set(cpuThresholdPercent, forKey: Key.cpu); alertSettingsChanged() }
+    }
+    @Published private(set) var activeAlerts: Set<ResourceAlertKind> = []
+    /// Flips every moment while an alert is active; the menu bar icon uses it to pulse.
+    @Published private(set) var pulse = false
+
     let store: ActivityHistoryStore
+    private var alertState: ResourceAlertState
+    private var lastNotified: [ResourceAlertKind: Date] = [:]
+    private var pulseTask: Task<Void, Never>?
+    private let notifier: any AlertNotifying
+    static let notifyCooldown: TimeInterval = 600
     private let sampler = ProcessSampler()
     private let shell: ShellRunner
     private let log: LogStore
@@ -99,18 +127,32 @@ final class ActivityModel: ObservableObject {
     private var wakeRequested = false
     private var loop: Task<Void, Never>?
 
-    private enum Key { static let record = "activityRecordHistory", days = "activityHistoryDays" }
+    private enum Key {
+        static let record = "activityRecordHistory", days = "activityHistoryDays"
+        static let alerts = "activityAlertsEnabled", notify = "activityNotify"
+        static let ram = "activityRamThreshold", cpu = "activityCpuThreshold"
+    }
     static let liveWindow: TimeInterval = 600
     static let historyInterval: TimeInterval = 10
 
-    init(shell: ShellRunner, log: LogStore, store: ActivityHistoryStore? = nil, defaults: UserDefaults = .standard) {
+    init(shell: ShellRunner, log: LogStore, store: ActivityHistoryStore? = nil, defaults: UserDefaults = .standard,
+         notifier: (any AlertNotifying)? = nil) {
         self.shell = shell
+        self.notifier = notifier ?? SystemAlertNotifier()
         self.log = log
         self.defaults = defaults
         self.store = store ?? ActivityHistoryStore()
-        defaults.register(defaults: [Key.record: true, Key.days: 7])
+        defaults.register(defaults: [Key.record: true, Key.days: 7, Key.alerts: true, Key.notify: true,
+                                     Key.ram: 90, Key.cpu: 90])
         recordHistory = defaults.bool(forKey: Key.record)
         historyDays = min(30, max(1, defaults.integer(forKey: Key.days)))
+        alertsEnabled = defaults.bool(forKey: Key.alerts)
+        notificationsEnabled = defaults.bool(forKey: Key.notify)
+        let ram = min(99, max(50, defaults.integer(forKey: Key.ram)))
+        let cpu = min(100, max(50, defaults.integer(forKey: Key.cpu)))
+        ramThresholdPercent = ram
+        cpuThresholdPercent = cpu
+        alertState = ResourceAlertState(ramThreshold: Double(ram) / 100, cpuThreshold: Double(cpu) / 100)
     }
 
     // MARK: Sampling loop
@@ -118,10 +160,12 @@ final class ActivityModel: ObservableObject {
     /// Starts the background loop (history recording and live data). Call once at launch.
     func start() {
         guard loop == nil else { return }
+        (notifier as? SystemAlertNotifier)?.install()
+        if alertsEnabled && notificationsEnabled { Task { _ = await notifier.requestAuthorization() } }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if self.interest > 0 || self.recordHistory { await self.tick() }
+                if self.interest > 0 || self.recordHistory || self.alertsEnabled { await self.tick() }
                 await self.sleep(seconds: self.interest > 0 ? 2 : Self.historyInterval)
             }
         }
@@ -174,7 +218,85 @@ final class ActivityModel: ObservableObject {
 
         suggestions = makeSuggestions()
         if recordHistory { record(snap) }
+        checkAlerts(snap)
     }
+
+    // MARK: Warnings
+
+    private func alertSettingsChanged() {
+        alertState.ramThreshold = Double(ramThresholdPercent) / 100
+        alertState.cpuThreshold = Double(cpuThresholdPercent) / 100
+        if !alertsEnabled { alertState.reset(); setActive([]) }
+    }
+
+    private func checkAlerts(_ snap: ProcessSampler.Snapshot) {
+        guard alertsEnabled else { return }
+        let fresh = alertState.update(memoryFraction: snap.memory.usedFraction, cpu: snap.cpuTotal,
+                                      pressure: snap.memory.pressureLevel)
+        setActive(alertState.active)
+        guard notificationsEnabled else { return }
+        let now = Date()
+        for kind in ResourceAlertKind.allCases where fresh.contains(kind) {
+            if let last = lastNotified[kind], now.timeIntervalSince(last) < Self.notifyCooldown { continue }
+            lastNotified[kind] = now
+            let (title, body) = alertText(kind, snap)
+            let notifier = notifier
+            Task { await notifier.post(id: "alert.\(kind.rawValue)", title: title, body: body) }
+            log.append(LogEntry(kind: .info, text: "Warning: \(title)"))
+        }
+    }
+
+    private func setActive(_ alerts: Set<ResourceAlertKind>) {
+        guard alerts != activeAlerts else { return }
+        activeAlerts = alerts
+        pulseTask?.cancel()
+        pulseTask = nil
+        pulse = false
+        guard !alerts.isEmpty else { return }
+        pulseTask = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                self?.pulse.toggle()
+            }
+        }
+    }
+
+    /// Text for the menu bar icon, nil when nothing is wrong.
+    var alertBadge: String? {
+        guard alertsEnabled, !activeAlerts.isEmpty else { return nil }
+        if activeAlerts.contains(.memory) || activeAlerts.contains(.pressure) {
+            return "RAM \(Int(((memory?.usedFraction ?? 0) * 100).rounded()))%"
+        }
+        return "CPU \(Int((cpuTotal * 100).rounded()))%"
+    }
+
+    private func alertText(_ kind: ResourceAlertKind, _ snap: ProcessSampler.Snapshot) -> (String, String) {
+        let top = groups.max { kind == .cpu ? $0.cpu < $1.cpu : $0.memory < $1.memory }
+        let hint = "Open My Mac → Activity to see what you can quit."
+        switch kind {
+        case .memory, .pressure:
+            let percent = Int((snap.memory.usedFraction * 100).rounded())
+            let title = kind == .pressure ? "Memory pressure is critical" : "Memory is almost full: \(percent)% in use"
+            let detail = top.map { "\($0.name) is using \(ByteFormat.string($0.memory)). " } ?? ""
+            return (title, detail + hint)
+        case .cpu:
+            let percent = Int((snap.cpuTotal * 100).rounded())
+            let detail = top.map { "\($0.name) is using \(ActivityFormat.cpu($0.cpu)). " } ?? ""
+            return ("CPU has been at \(percent)% for a while", detail + hint)
+        }
+    }
+
+    /// Sends a sample warning so the notification setup can be checked.
+    func sendTestNotification() {
+        let notifier = notifier
+        Task {
+            _ = await notifier.requestAuthorization()
+            await notifier.post(id: "alert.test", title: "Memory is almost full: 93% in use",
+                                body: "This is a test of My Mac's warnings.")
+        }
+    }
+
+    func notificationStatus() async -> UNAuthorizationStatus { await notifier.authorizationStatus() }
 
     // MARK: History
 

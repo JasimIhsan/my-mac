@@ -181,6 +181,11 @@ final class ProcessStopperTests: XCTestCase {
         p.arguments = ["30"]
         try p.run()
         defer { if p.isRunning { p.terminate() } }
+        // Some environments (CI runners) kill a re-signed copy of a system binary on launch.
+        // Then there is nothing to stop, so say so instead of failing.
+        try await Task.sleep(nanoseconds: 300_000_000)
+        try XCTSkipUnless(p.isRunning, "the re-signed copy exited at once (status \(p.terminationStatus), "
+                          + "reason \(p.terminationReason.rawValue))")
 
         let target = try XCTUnwrap(sample(p.processIdentifier))
         // The copy is still Apple-signed, so the policy correctly treats it as a macOS component.

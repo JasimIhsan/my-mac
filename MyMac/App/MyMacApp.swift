@@ -52,8 +52,21 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
         } label: {
-            Image(systemName: "externaldrive.badge.checkmark")
+            MenuBarIcon(activity: model.activity)
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+/// The menu bar icon: the drive icon normally, a pulsing red/orange pill with the reading when RAM or CPU is too high.
+private struct MenuBarIcon: View {
+    @ObservedObject var activity: ActivityModel
+
+    var body: some View {
+        if let badge = activity.alertBadge {
+            Image(nsImage: MenuBarAlertImage.make(text: badge, pulse: activity.pulse))
+        } else {
+            Image(systemName: "externaldrive.badge.checkmark")
+        }
     }
 }

@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import UserNotifications
 
 struct SettingsView: View {
     @EnvironmentObject var settings: AppSettings
@@ -113,6 +114,18 @@ private struct ActivitySettings: View {
     @State private var size: Int64 = 0
 
     var body: some View {
+        Toggle("Warn when RAM or CPU is too high", isOn: $activity.alertsEnabled)
+        Text("The menu bar icon turns into a pulsing red badge, and macOS shows a notification.")
+            .font(.caption).foregroundStyle(.secondary)
+        if activity.alertsEnabled {
+            PercentField(title: "Warn when RAM is at or above", value: $activity.ramThresholdPercent, range: 50...99)
+            PercentField(title: "Warn when CPU stays at or above", value: $activity.cpuThresholdPercent, range: 50...100)
+            Text("Memory pressure turning critical also triggers a warning. CPU has to stay high for a few seconds, so short spikes are ignored.")
+                .font(.caption).foregroundStyle(.secondary)
+            Toggle("Show notifications", isOn: $activity.notificationsEnabled)
+            if activity.notificationsEnabled { NotificationStatus(activity: activity) }
+        }
+        Divider()
         Toggle("Record RAM and CPU history", isOn: $activity.recordHistory)
         Text("Every 10 seconds while My Mac is open (including from the menu bar). Stored only on this Mac.")
             .font(.caption).foregroundStyle(.secondary)
@@ -131,5 +144,68 @@ private struct ActivitySettings: View {
                 size = 0
             }
         }
+    }
+}
+
+private struct NotificationStatus: View {
+    @ObservedObject var activity: ActivityModel
+    @State private var status: UNAuthorizationStatus = .notDetermined
+
+    var body: some View {
+        HStack {
+            Text(message).font(.caption).foregroundStyle(status == .denied ? Color.orange : Color.secondary)
+            Spacer()
+            if status == .denied {
+                Button("Open Notification Settings") {
+                    if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension") {
+                        NSWorkspace.shared.open(url)
+                    }
+                }
+            } else {
+                Button("Send Test") { activity.sendTestNotification() }
+            }
+        }
+        .task { status = await activity.notificationStatus() }
+    }
+
+    private var message: String {
+        switch status {
+        case .denied: return "Notifications are off for My Mac in System Settings."
+        case .notDetermined: return "macOS will ask to allow notifications."
+        default: return "Notifications are on."
+        }
+    }
+}
+
+/// A number you type, kept inside its range. The value is applied when you press Return or leave the field.
+private struct PercentField: View {
+    let title: String
+    @Binding var value: Int
+    let range: ClosedRange<Int>
+    @State private var text = ""
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        HStack {
+            Text(title)
+            Spacer()
+            TextField("", text: $text)
+                .textFieldStyle(.roundedBorder)
+                .multilineTextAlignment(.trailing)
+                .frame(width: 56)
+                .focused($focused)
+                .onSubmit(commit)
+                .onChange(of: focused) { if !$0 { commit() } }
+            Text("%").foregroundStyle(.secondary)
+        }
+        .onAppear { text = String(value) }
+        .help("\(range.lowerBound) to \(range.upperBound)")
+    }
+
+    private func commit() {
+        let digits = text.filter(\.isNumber)
+        let number = Int(digits) ?? value
+        value = min(range.upperBound, max(range.lowerBound, number))
+        text = String(value)
     }
 }
