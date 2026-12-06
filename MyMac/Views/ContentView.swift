@@ -40,11 +40,6 @@ struct ContentView: View {
 
     @ViewBuilder private var banners: some View {
         VStack(spacing: 8) {
-            if settings.dryRun && showsActionBar {
-                Banner(style: .info, title: "Dry run is on",
-                       message: "Cleaning only shows what would be removed. Nothing is deleted until you turn dry run off.",
-                       actionTitle: "Turn Off", action: { settings.dryRun = false })
-            }
             if model.showFullDiskAccessBanner {
                 Banner(style: .warning, title: "Some folders couldn't be read",
                        message: "macOS blocked access to \(model.deniedPaths.count) folder(s), so sizes may be low. "
@@ -55,7 +50,7 @@ struct ContentView: View {
             }
         }
         .padding(.horizontal, 20)
-        .padding(.top, (settings.dryRun && showsActionBar) || model.showFullDiskAccessBanner ? 14 : 0)
+        .padding(.top, model.showFullDiskAccessBanner ? 14 : 0)
     }
 
     private var showsActionBar: Bool {
@@ -148,7 +143,6 @@ struct ActionBar: View {
                 HStack(spacing: 6) {
                     Text(model.isCleaning ? "Cleaning…" : (count == 1 ? "1 item selected" : "\(count) items selected"))
                         .font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                    if settings.dryRun { Pill(text: "DRY RUN", color: Theme.accent) }
                 }
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text(ByteFormat.string(model.selectedBytes)).font(Theme.number(17))
@@ -161,7 +155,7 @@ struct ActionBar: View {
                 .buttonStyle(SecondaryButtonStyle())
                 .disabled(count == 0 || model.isCleaning)
             Button { model.cleanSelected() } label: {
-                Label(settings.dryRun ? "Review & Simulate" : "Review & Clean", systemImage: "trash")
+                Label("Review & Clean", systemImage: "trash")
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(count == 0 || model.isCleaning)

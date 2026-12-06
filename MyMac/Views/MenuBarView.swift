@@ -20,8 +20,6 @@ struct MenuBarView: View {
                 Spacer()
                 if model.isScanning {
                     ProgressView().controlSize(.small)
-                } else if settings.dryRun {
-                    Pill(text: "DRY RUN", color: Theme.accent)
                 }
             }
 

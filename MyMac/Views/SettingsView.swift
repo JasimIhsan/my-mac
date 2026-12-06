@@ -9,9 +9,6 @@ struct SettingsView: View {
     var body: some View {
         Form {
             Section("Safety") {
-                Toggle("Dry run by default", isOn: $settings.dryRun)
-                Text("When on, cleaning only logs what would be removed.")
-                    .font(.caption).foregroundStyle(.secondary)
                 Picker("Deleted files", selection: $settings.useTrash) {
                     Text("Move to Trash").tag(true)
                     Text("Delete permanently").tag(false)

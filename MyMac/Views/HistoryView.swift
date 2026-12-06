@@ -6,7 +6,7 @@ struct HistoryView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PageHeader(title: "History", subtitle: "Every cleanup and dry run, newest first.",
+            PageHeader(title: "History", subtitle: "Every cleanup, newest first.",
                        icon: "clock.arrow.circlepath", color: Theme.color(forCategory: "history")) {
                 Button("Clear History") { confirmClear = true }
                     .buttonStyle(SecondaryButtonStyle(tint: Theme.danger))

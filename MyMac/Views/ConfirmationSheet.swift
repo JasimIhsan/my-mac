@@ -9,7 +9,7 @@ struct ConfirmationSheet: View {
     /// Everything offered for removal; the user can untick items, and only ticked ones are removed.
     let candidates: [CleanItem]
     @State private var unchecked = Set<String>()
-    @State private var dryRun = true
+    private let dryRun = false
     @State private var typed = ""
     @State private var authenticating = false
     @State private var authError: String?
@@ -100,14 +100,6 @@ struct ConfirmationSheet: View {
             }
 
             VStack(alignment: .leading, spacing: 10) {
-                Toggle(isOn: $dryRun) {
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text("Dry run").font(Theme.headline)
-                        Text("Only log what would be removed.").font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                    }
-                }
-                .toggleStyle(.switch)
-
                 if let authNote {
                     Label(authNote, systemImage: "touchid").font(Theme.caption).foregroundStyle(Theme.textSecondary)
                 }
@@ -135,12 +127,7 @@ struct ConfirmationSheet: View {
                     Button("Cancel", role: .cancel) { dismiss() }
                         .buttonStyle(SecondaryButtonStyle())
                         .keyboardShortcut(.cancelAction)
-                    if dryRun {
-                        Button("Simulate") { proceed(useTrash: settings.useTrash) }
-                            .buttonStyle(PrimaryButtonStyle())
-                            .keyboardShortcut(.defaultAction)
-                            .disabled(!canProceed)
-                    } else if hasFiles {
+                    if hasFiles {
                         Button("Delete Permanently…") { proceed(useTrash: false) }
                             .buttonStyle(PrimaryButtonStyle(tint: Theme.danger))
                             .disabled(!canProceed)
@@ -164,8 +151,6 @@ struct ConfirmationSheet: View {
         }
         .frame(width: 660, height: 580)
         .background(Theme.background)
-        .onAppear { dryRun = settings.dryRun }
-        .onChange(of: dryRun) { _ in authError = nil }
     }
 
     private var authNote: String? {

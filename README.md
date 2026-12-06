@@ -40,7 +40,6 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 | **Risk labels** | Every item is marked Safe, Caution or Danger, with the reason. Smart Clean picks only the Safe ones. |
 | **Stale project detection** | `node_modules` and Cargo `target/` folders are pre-selected only for projects untouched for 30+ days (configurable). |
 | **Trash or permanent** | Choose for each clean. Permanent deletion asks for Touch ID or your password. |
-| **Dry run by default** | Nothing is deleted until you turn dry run off. |
 | **App Uninstaller** | Removes an app with its caches, preferences, containers, launch agents, `/Library` files and installer receipts, and finds leftovers of apps you already deleted. |
 | **Activity monitor** | Memory, CPU, processes and listening ports, a memory and CPU history, and suggestions for what to quit. Only your own programs can be stopped. |
 | **System Data breakdown** | Explains what macOS counts as "System Data" and which parts can be freed. |
@@ -108,7 +107,6 @@ Each build records its source folder and git commit (`MyMacSourcePath` and `MyMa
 
 ## Safety model
 
-- **Dry run is on by default.** Cleaning only logs what would happen until you turn it off, in Settings or in the confirmation sheet.
 - **Every deletion goes through [`PathValidator`](MyMac/Core/PathValidator.swift).** Each cleaner declares the folders it may delete in. A path is refused if:
   - it isn't absolute or contains `..`, or it doesn't exist;
   - it is outside the cleaner's allowed folders (compared component by component, so `~/CodeEvil` isn't inside `~/Code`);

@@ -37,7 +37,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        defaults.register(defaults: [Key.dryRun: true, Key.trash: true, Key.staleness: Self.defaultStalenessDays])
+        defaults.register(defaults: [Key.dryRun: false, Key.trash: true, Key.staleness: Self.defaultStalenessDays])
         scanRoots = defaults.stringArray(forKey: Key.roots) ?? Self.defaultRoots
         stalenessDays = max(1, defaults.integer(forKey: Key.staleness))
         dryRun = defaults.bool(forKey: Key.dryRun)

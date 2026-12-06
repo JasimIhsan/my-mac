@@ -375,7 +375,7 @@ private struct UninstallSheet: View {
     @Environment(\.dismiss) private var dismiss
     let plan: UninstallPlan
 
-    @State private var dryRun = true
+    private let dryRun = false
     @State private var authenticating = false
     @State private var authError: String?
 
@@ -412,13 +412,6 @@ private struct UninstallSheet: View {
             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.stroke))
             .frame(minHeight: 220)
 
-            Toggle(isOn: $dryRun) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("Dry run").font(Theme.headline)
-                    Text("Only log what would be removed.").font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                }
-            }
-            .toggleStyle(.switch)
             if !dryRun && !plan.systemItems.isEmpty {
                 Label("\(plan.systemItems.count) system item(s) outside your home folder: macOS will ask for your "
                       + "administrator password to remove them.", systemImage: "lock.fill")
@@ -439,23 +432,16 @@ private struct UninstallSheet: View {
                 Button("Cancel", role: .cancel) { dismiss() }
                     .buttonStyle(SecondaryButtonStyle())
                     .keyboardShortcut(.cancelAction)
-                if dryRun {
-                    Button("Simulate") { model.perform(plan, useTrash: settings.useTrash, dryRun: true) }
-                        .buttonStyle(PrimaryButtonStyle())
-                        .keyboardShortcut(.defaultAction)
-                } else {
-                    Button("Delete Permanently…") { deletePermanently() }
-                        .buttonStyle(PrimaryButtonStyle(tint: Theme.danger)).disabled(authenticating)
-                    Button("Move to Trash") { model.perform(plan, useTrash: true, dryRun: false) }
-                        .buttonStyle(PrimaryButtonStyle(tint: Theme.accent))
-                        .keyboardShortcut(.defaultAction).disabled(authenticating)
-                }
+                Button("Delete Permanently…") { deletePermanently() }
+                    .buttonStyle(PrimaryButtonStyle(tint: Theme.danger)).disabled(authenticating)
+                Button("Move to Trash") { model.perform(plan, useTrash: true, dryRun: false) }
+                    .buttonStyle(PrimaryButtonStyle(tint: Theme.accent))
+                    .keyboardShortcut(.defaultAction).disabled(authenticating)
             }
         }
         .padding(20)
         .frame(width: 660, height: 580)
         .background(Theme.background)
-        .onAppear { dryRun = settings.dryRun }
     }
 
     private func deletePermanently() {
