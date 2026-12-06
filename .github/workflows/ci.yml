@@ -36,8 +36,7 @@ jobs:
             -project MyMac.xcodeproj \
             -scheme MyMac \
             -destination 'platform=macOS' \
-            -derivedDataPath build \
-            -quiet
+            -derivedDataPath build 2>&1 | grep -E "error:|Test Case.*(failed|passed)|Executed|TEST (SUCCEEDED|FAILED)" ; exit "${PIPESTATUS[0]}"
 
       - name: Build Release
         run: |

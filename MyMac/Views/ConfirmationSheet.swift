@@ -6,7 +6,9 @@ struct ConfirmationSheet: View {
     @EnvironmentObject var settings: AppSettings
     @Environment(\.dismiss) private var dismiss
 
-    let items: [CleanItem]
+    /// Everything offered for removal; the user can untick items, and only ticked ones are removed.
+    let candidates: [CleanItem]
+    @State private var unchecked = Set<String>()
     @State private var dryRun = true
     @State private var typed = ""
     @State private var authenticating = false
@@ -14,10 +16,15 @@ struct ConfirmationSheet: View {
 
     static let confirmationWord = "DELETE"
 
+    init(items: [CleanItem]) { candidates = items }
+
+    private var items: [CleanItem] { candidates.filter { !unchecked.contains($0.id) } }
+    private var allChecked: Bool { unchecked.isEmpty }
+
     private var total: Int64 { items.reduce(0) { $0 + $1.size } }
     private var dangerItems: [CleanItem] { items.filter { $0.risk == .danger } }
     private var needsTyping: Bool { !dryRun && !dangerItems.isEmpty }
-    private var canProceed: Bool { !authenticating && (!needsTyping || typed == Self.confirmationWord) }
+    private var canProceed: Bool { !items.isEmpty && !authenticating && (!needsTyping || typed == Self.confirmationWord) }
     private var hasFiles: Bool { items.contains(where: \.isFileDeletion) }
     private var hasCommands: Bool { items.contains(where: { !$0.isFileDeletion }) }
     /// Anything that can't be undone from the Trash needs Touch ID or the password.
@@ -37,16 +44,25 @@ struct ConfirmationSheet: View {
                 Spacer(minLength: 8)
                 VStack(alignment: .trailing, spacing: 1) {
                     Text(ByteFormat.string(total)).font(Theme.number(22)).foregroundStyle(Theme.accentGradient)
-                    Text("\(items.count) item\(items.count == 1 ? "" : "s")").font(Theme.caption)
+                    Text("\(items.count) of \(candidates.count) selected").font(Theme.caption)
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
             .padding(20)
 
+            HStack {
+                Button(allChecked ? "Deselect All" : "Select All") {
+                    unchecked = allChecked ? Set(candidates.map(\.id)) : []
+                }
+                .buttonStyle(SecondaryButtonStyle())
+                Spacer()
+            }
+            .padding(.horizontal, 20).padding(.bottom, 10)
+
             ScrollView {
                 VStack(alignment: .leading, spacing: 14) {
                     ForEach(groupedIDs, id: \.self) { cleanerID in
-                        let group = items.filter { $0.cleanerID == cleanerID }
+                        let group = candidates.filter { $0.cleanerID == cleanerID }
                         VStack(alignment: .leading, spacing: 6) {
                             HStack(spacing: 6) {
                                 Circle().fill(Theme.color(forCategory: cleanerID)).frame(width: 7, height: 7)
@@ -57,6 +73,9 @@ struct ConfirmationSheet: View {
                                 ForEach(Array(group.enumerated()), id: \.element.id) { index, item in
                                     if index > 0 { Rectangle().fill(Theme.stroke).frame(height: 1) }
                                     HStack(alignment: .top, spacing: 10) {
+                                        CheckCircle(isOn: !unchecked.contains(item.id)) {
+                                            if unchecked.contains(item.id) { unchecked.remove(item.id) } else { unchecked.insert(item.id) }
+                                        }
                                         VStack(alignment: .leading, spacing: 2) {
                                             Text(item.name).font(.system(size: 12.5, weight: .medium))
                                             Text(target(item)).font(.system(size: 10.5, design: .monospaced))
@@ -69,6 +88,7 @@ struct ConfirmationSheet: View {
                                             .frame(minWidth: 70, alignment: .trailing)
                                     }
                                     .padding(.horizontal, 12).padding(.vertical, 8)
+                                    .opacity(unchecked.contains(item.id) ? 0.45 : 1)
                                 }
                             }
                             .background(Theme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -187,7 +207,7 @@ struct ConfirmationSheet: View {
 
     private var groupedIDs: [String] {
         var seen = Set<String>()
-        return items.map(\.cleanerID).filter { seen.insert($0).inserted }
+        return candidates.map(\.cleanerID).filter { seen.insert($0).inserted }
     }
 
     private var summary: String {

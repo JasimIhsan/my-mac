@@ -192,9 +192,12 @@ final class ProcessStopperTests: XCTestCase {
             guard case .refused = result else { return XCTFail("Apple-signed copy must be refused, got \(result)") }
             return
         }
-        XCTAssertEqual(target.verdict, .allowed)
+        let context = ProcessPolicy.Context.current()
+        let details = "path=\(target.path ?? "nil") uid=\(target.uid) ppid=\(target.ppid) "
+            + "home=\(context.home) currentUID=\(context.currentUID) ownPID=\(context.ownPID)"
+        XCTAssertEqual(target.verdict, .allowed, details)
         let result = await ProcessStopper.stop(target, mode: .quit)
-        XCTAssertEqual(result, .stopped)
+        XCTAssertEqual(result, .stopped, "stop result: \(result); \(details)")
     }
 }
 
