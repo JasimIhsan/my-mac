@@ -2,6 +2,7 @@ import SwiftUI
 
 @main
 struct MyMacApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var model = AppViewModel()
 
     var body: some Scene {
@@ -11,14 +12,9 @@ struct MyMacApp: App {
                 .environmentObject(model.settings)
                 .environmentObject(model.history)
                 .frame(minWidth: 980, minHeight: 600)
-                .task {
-                    // Scan on launch, but not when the app is only hosting unit tests.
-                    let underTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
-                    if !underTests, model.states.values.allSatisfy({ !$0.hasScanned }) { model.rescan() }
-                    if !underTests {
-                        model.updater.check()
-                        model.activity.start()
-                    }
+                .task { model.launch() }
+                .onReceive(NotificationCenter.default.publisher(for: BackgroundLaunch.didBecomeRegular)) { _ in
+                    model.scanIfNeeded()
                 }
         }
         .defaultSize(width: 1220, height: 800)
@@ -52,21 +48,32 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
         } label: {
-            MenuBarIcon(activity: model.activity)
+            MenuBarIcon(activity: model.activity, git: model.git, model: model)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
-/// The menu bar icon: the drive icon normally, a pulsing red/orange pill with the reading when RAM or CPU is too high.
+/// The menu bar icon: the drive icon and active Git account normally, a pulsing red/orange pill with the reading when RAM or CPU is too high.
 private struct MenuBarIcon: View {
     @ObservedObject var activity: ActivityModel
+    @ObservedObject var git: GitAccountsModel
+    let model: AppViewModel
 
     var body: some View {
+        content
+            // The window may never open (started at login), so the menu bar icon also starts the background work.
+            .task { model.launch() }
+    }
+
+    @ViewBuilder private var content: some View {
         if let badge = activity.alertBadge {
             Image(nsImage: MenuBarAlertImage.make(text: badge, pulse: activity.pulse))
         } else {
-            Image(systemName: "externaldrive.badge.checkmark")
+            HStack(spacing: 4) {
+                Image(systemName: "externaldrive.badge.checkmark")
+                if let user = git.active?.user { Text(user) }
+            }
         }
     }
 }

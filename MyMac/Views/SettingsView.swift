@@ -9,6 +9,10 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            Section("Startup") {
+                LoginItemSettings(loginItem: model.loginItem)
+            }
+
             Section("Safety") {
                 Picker("Deleted files", selection: $settings.useTrash) {
                     Text("Move to Trash").tag(true)
@@ -207,5 +211,26 @@ private struct PercentField: View {
         let number = Int(digits) ?? value
         value = min(range.upperBound, max(range.lowerBound, number))
         text = String(value)
+    }
+}
+
+private struct LoginItemSettings: View {
+    @ObservedObject var loginItem: LoginItem
+
+    var body: some View {
+        Toggle("Open My Mac at login", isOn: Binding(get: { loginItem.isOn }, set: { loginItem.set($0) }))
+        Text("Starts quietly in the menu bar: no window and no Dock icon. Warnings, history and Quick Clean keep working. "
+             + "Click the menu bar icon, then Open My Mac, for the full window.")
+            .font(.caption).foregroundStyle(.secondary)
+        if loginItem.needsApproval {
+            HStack {
+                Text("macOS needs your approval in Login Items.").font(.caption).foregroundStyle(.orange)
+                Spacer()
+                Button("Open Login Items") { loginItem.openSystemSettings() }
+            }
+        }
+        if let message = loginItem.errorMessage {
+            Text(message).font(.caption).foregroundStyle(.red)
+        }
     }
 }

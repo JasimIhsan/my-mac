@@ -28,6 +28,7 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 - [Safety model](#safety-model)
 - [Uninstaller](#uninstaller)
 - [Activity](#activity)
+- [Running in the background](#running-in-the-background)
 - [Permissions](#permissions)
 - [Project layout](#project-layout)
 - [Contributing](#contributing)
@@ -43,7 +44,9 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 | **App Uninstaller** | Removes an app with its caches, preferences, containers, launch agents, `/Library` files and installer receipts, and finds leftovers of apps you already deleted. |
 | **Activity monitor** | Memory, CPU, processes and listening ports, a memory and CPU history, and suggestions for what to quit. Only your own programs can be stopped. |
 | **System Data breakdown** | Explains what macOS counts as "System Data" and which parts can be freed. |
+| **Git account switcher** | Shows the active GitHub CLI account in the menu bar and switches between accounts, with a commit name and email for each. |
 | **Menu bar extra** | Reclaimable space per category, RAM and CPU use, with Rescan and Smart Clean. |
+| **Open at login** | Starts quietly in the menu bar, with no window or Dock icon. |
 | **History and log** | Every command, deletion and refusal is logged; past cleanups are kept. |
 | **In-app updater** | Rebuilds and reinstalls the app from its source folder in one click. |
 
@@ -154,6 +157,16 @@ Stopping is deny-by-default: anything My Mac can't identify as yours is locked.
 | **Allowed** | Your own apps and the dev servers you started (`node`, `python`, …) | Quit or Force Quit |
 
 Right before stopping, My Mac reads the process again: if the PID now belongs to a different program, or the rules have changed, it does nothing. Apps are asked to quit the normal way first; other programs get `SIGTERM`, and `SIGKILL` only for Force Quit. Every stop is written to the Log.
+
+## Running in the background
+
+Turn on **Settings → Startup → Open My Mac at login**. If macOS asks, approve it in System Settings → General → Login Items.
+
+At login My Mac appears only in the menu bar. RAM and CPU warnings, history and Git accounts run from the start; the disk scan waits until you first open the menu or the window, so logging in isn't slowed down. Choose **Open My Mac** in the menu for the full window.
+
+⌘Q and the Dock's Quit only close the windows. Use **Quit** in the menu bar to stop My Mac.
+
+Idle in the background it takes about 40–80 MB of memory and close to no CPU.
 
 ## Permissions
 

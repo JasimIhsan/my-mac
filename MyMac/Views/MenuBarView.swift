@@ -23,6 +23,9 @@ struct MenuBarView: View {
                 }
             }
 
+            GitAccountsMenuSection(git: model.git)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+
             QuickCleanSection(storage: model.storage)
             Rectangle().fill(Theme.stroke).frame(height: 1)
 
@@ -65,15 +68,17 @@ struct MenuBarView: View {
             HStack {
                 Button("Open My Mac") { showMainWindow() }.buttonStyle(.plain).foregroundStyle(Theme.accent)
                 Spacer()
-                Button("Quit") { NSApp.terminate(nil) }.buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
+                Button("Quit") { AppQuit.now() }.buttonStyle(.plain).foregroundStyle(Theme.textSecondary)
             }
             .font(.system(size: 12, weight: .medium))
         }
         .padding(16)
         .frame(width: 300)
+        .onAppear { model.scanIfNeeded() }
     }
 
     private func showMainWindow() {
+        BackgroundLaunch.becomeRegular()
         openWindow(id: "main")
         NSApp.activate(ignoringOtherApps: true)
     }

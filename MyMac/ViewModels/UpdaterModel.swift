@@ -218,7 +218,7 @@ final class UpdaterModel: ObservableObject {
         // AppKit won't quit while a sheet is up, so close it first; if something still holds the app open,
         // exit anyway (there is nothing unsaved: settings and history are written as they change).
         showSheet = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { NSApp.terminate(nil) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { AppQuit.now() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3.5) { exit(0) }
     }
 

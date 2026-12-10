@@ -45,6 +45,9 @@ final class AppViewModel: ObservableObject {
     let updater: UpdaterModel
     let activity: ActivityModel
     let storage = StorageModel()
+    let loginItem = LoginItem()
+    let git: GitAccountsModel
+    private var didLaunch = false
     private let permissions = PermissionTracker()
 
     @Published var states: [String: CategoryState] = [:]
@@ -72,6 +75,7 @@ final class AppViewModel: ObservableObject {
         uninstaller = UninstallerModel(shell: shell, log: log, history: self.history)
         updater = UpdaterModel(shell: shell, log: log)
         activity = ActivityModel(shell: shell, log: log)
+        git = GitAccountsModel(shell: shell)
         let env = CleanerEnvironment(shell: shell, log: log.sink,
                                      settings: settings.box, permissions: permissions)
         cleaners = [
@@ -84,6 +88,29 @@ final class AppViewModel: ObservableObject {
             SystemDataCleaner(env: env),
         ]
         for c in cleaners { states[c.id] = CategoryState() }
+    }
+
+    /// Starts the work that runs for as long as My Mac does: RAM and CPU sampling, the update check, Git accounts
+    /// and, unless the app started quietly at login, the first scan. Safe to call more than once; not run under tests.
+    func launch() {
+        guard !didLaunch, ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
+        didLaunch = true
+        Task {
+            await BackgroundLaunch.waitUntilDecided()
+            if !BackgroundLaunch.isQuiet { scanIfNeeded() }
+        }
+        updater.check()
+        activity.start()
+        // Coming from the standalone switcher, which started at login: keep that behaviour.
+        if git.importFromStandaloneApp(), !loginItem.isOn { loginItem.set(true) }
+        git.start()
+    }
+
+    /// Runs the first scan if none has run yet. After a quiet start this happens when the menu or window is opened.
+    func scanIfNeeded() {
+        guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil,
+              !isScanning, states.values.allSatisfy({ !$0.hasScanned }) else { return }
+        rescan()
     }
 
     // MARK: Derived values
