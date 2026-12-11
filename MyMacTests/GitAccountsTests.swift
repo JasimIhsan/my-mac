@@ -34,4 +34,19 @@ final class GitAccountsTests: XCTestCase {
     func testEmptyFileHasNoAccounts() {
         XCTAssertTrue(GitAccounts.parse("").isEmpty)
     }
+
+    @MainActor
+    func testSavesATrimmedIdentityForAnAccount() async throws {
+        let suite = "git-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let model = GitAccountsModel(shell: ShellRunner(log: { _ in }), defaults: defaults)
+        // Not the active account, so nothing touches the real Git config.
+        let account = GitAccount(host: "github.com", user: "someone", isActive: false)
+
+        await model.saveIdentity(GitIdentity(name: "  ", email: "a@example.com"), for: account)
+        XCTAssertNil(model.savedIdentity(for: account))
+        await model.saveIdentity(GitIdentity(name: " Someone ", email: " a@example.com "), for: account)
+        XCTAssertEqual(model.savedIdentity(for: account), GitIdentity(name: "Someone", email: "a@example.com"))
+    }
 }

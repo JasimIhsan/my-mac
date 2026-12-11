@@ -53,13 +53,33 @@ final class GitAccountsModel: ObservableObject {
         if !result.succeeded {
             errorMessage = "Could not switch to \(account.user). See the log for details."
         } else if let saved = savedIdentity(for: account) {
-            for (key, value) in [("user.name", saved.name), ("user.email", saved.email)] {
-                if await !shell.run("git", ["config", "--global", key, value], timeout: 10).succeeded {
-                    errorMessage = "Switched, but could not set the commit \(key)."
-                }
-            }
+            await apply(saved)
         }
         await refresh()
+    }
+
+    /// Signs the account out of the GitHub CLI and forgets its commit identity.
+    func remove(_ account: GitAccount) async {
+        guard !isSwitching else { return }
+        isSwitching = true
+        defer { isSwitching = false }
+        errorMessage = nil
+
+        let result = await shell.run("gh", ["auth", "logout", "--hostname", account.host, "--user", account.user], timeout: 30)
+        if result.succeeded {
+            defaults.removeObject(forKey: Self.key(account))
+        } else {
+            errorMessage = "Could not remove \(account.user). See the log for details."
+        }
+        await refresh()
+    }
+
+    private func apply(_ identity: GitIdentity) async {
+        for (key, value) in [("user.name", identity.name), ("user.email", identity.email)] {
+            if await !shell.run("git", ["config", "--global", key, value], timeout: 10).succeeded {
+                errorMessage = "Could not set the commit \(key)."
+            }
+        }
     }
 
     // MARK: Commit identities
@@ -72,11 +92,18 @@ final class GitAccountsModel: ObservableObject {
         return GitIdentity(name: name, email: email)
     }
 
-    /// Saves the current commit name and email as the ones to use for this account.
-    func rememberIdentity(for account: GitAccount) {
-        guard !identity.name.isEmpty, !identity.email.isEmpty else { return }
-        defaults.set(["name": identity.name, "email": identity.email], forKey: Self.key(account))
+    /// Saves the commit name and email for this account. For the active account they take effect right away.
+    func saveIdentity(_ new: GitIdentity, for account: GitAccount) async {
+        let name = new.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        let email = new.email.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !email.isEmpty else { return }
+        errorMessage = nil
+        defaults.set(["name": name, "email": email], forKey: Self.key(account))
         objectWillChange.send()
+        if account.isActive {
+            await apply(GitIdentity(name: name, email: email))
+            await refresh()
+        }
     }
 
     /// Copies identities saved by the old standalone "Git Account Switcher" app, once.

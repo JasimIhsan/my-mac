@@ -31,6 +31,8 @@ struct SidebarView: View {
                 ActivitySidebarSection(activity: model.activity, selection: $selection)
 
                 sectionTitle("Tools")
+                SidebarRow(title: "Git Accounts", icon: "person.2.fill", color: Theme.accent,
+                           detail: .none, isSelected: isSelected(.git)) { selection = .git }
                 SidebarRow(title: "Uninstaller", icon: "xmark.app.fill", color: Theme.color(forCategory: "uninstaller"),
                            detail: .none, isSelected: isSelected(.uninstaller)) { selection = .uninstaller }
                 SidebarRow(title: "History", icon: "clock.arrow.circlepath", color: Theme.color(forCategory: "history"),

@@ -55,7 +55,7 @@ struct ContentView: View {
 
     private var showsActionBar: Bool {
         switch sidebar {
-        case .history, .uninstaller, .storage, .activity: return false
+        case .history, .uninstaller, .storage, .git, .activity: return false
         default: return true
         }
     }
@@ -66,6 +66,8 @@ struct ContentView: View {
             HistoryView()
         case .uninstaller:
             UninstallerView(model: model.uninstaller)
+        case .git:
+            GitAccountsView(git: model.git)
         case .storage:
             StorageView(storage: model.storage) { sidebar = $0 }
         case .activity(let page):

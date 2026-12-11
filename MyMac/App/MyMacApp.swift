@@ -48,16 +48,15 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
         } label: {
-            MenuBarIcon(activity: model.activity, git: model.git, model: model)
+            MenuBarIcon(activity: model.activity, model: model)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
-/// The menu bar icon: the drive icon and active Git account normally, a pulsing red/orange pill with the reading when RAM or CPU is too high.
+/// The menu bar icon: the drive icon normally, a pulsing red pill with the reading when RAM or CPU is too high.
 private struct MenuBarIcon: View {
     @ObservedObject var activity: ActivityModel
-    @ObservedObject var git: GitAccountsModel
     let model: AppViewModel
 
     var body: some View {
@@ -70,10 +69,7 @@ private struct MenuBarIcon: View {
         if let badge = activity.alertBadge {
             Image(nsImage: MenuBarAlertImage.make(text: badge, pulse: activity.pulse))
         } else {
-            HStack(spacing: 4) {
-                Image(systemName: "externaldrive.badge.checkmark")
-                if let user = git.active?.user { Text(user) }
-            }
+            Image(systemName: "externaldrive.badge.checkmark")
         }
     }
 }

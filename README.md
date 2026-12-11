@@ -44,7 +44,7 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 | **App Uninstaller** | Removes an app with its caches, preferences, containers, launch agents, `/Library` files and installer receipts, and finds leftovers of apps you already deleted. |
 | **Activity monitor** | Memory, CPU, processes and listening ports, a memory and CPU history, and suggestions for what to quit. Only your own programs can be stopped. |
 | **System Data breakdown** | Explains what macOS counts as "System Data" and which parts can be freed. |
-| **Git account switcher** | Shows the active GitHub CLI account in the menu bar and switches between accounts, with a commit name and email for each. |
+| **Git accounts** | Switch GitHub CLI accounts from the menu bar. The Git Accounts page adds and removes accounts and sets the commit name and email for each. |
 | **Menu bar extra** | Reclaimable space per category, RAM and CPU use, with Rescan and Smart Clean. |
 | **Open at login** | Starts quietly in the menu bar, with no window or Dock icon. |
 | **History and log** | Every command, deletion and refusal is logged; past cleanups are kept. |

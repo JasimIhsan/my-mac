@@ -33,22 +33,10 @@ struct GitAccountsMenuSection: View {
                 .buttonStyle(.plain)
                 .disabled(git.isSwitching)
             }
-
-            if let active = git.active, !git.identity.email.isEmpty {
-                Text("Commits as \(git.identity.name) · \(git.identity.email)")
-                    .font(Theme.caption).foregroundStyle(Theme.textSecondary)
-                    .lineLimit(2)
-                if git.savedIdentity(for: active) != git.identity {
-                    Button("Remember this commit identity for \(active.user)") { git.rememberIdentity(for: active) }
-                        .buttonStyle(.plain).font(Theme.caption).foregroundStyle(Theme.accent)
-                }
-            }
             if let message = git.errorMessage {
                 Text(message).font(Theme.caption).foregroundStyle(Theme.danger)
             }
         }
-        .onAppear { Task { await git.refresh() } }
-        // A switch made elsewhere while the panel is open.
-        .onChange(of: git.accounts) { _ in Task { await git.refresh() } }
+        .onAppear { git.reload() }
     }
 }

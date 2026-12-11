@@ -32,6 +32,7 @@ enum SidebarSelection: Hashable {
     case history
     case uninstaller
     case storage
+    case git
     case activity(ActivityPage)
 }
 
