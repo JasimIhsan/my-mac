@@ -48,15 +48,17 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
         } label: {
-            MenuBarIcon(activity: model.activity, model: model)
+            MenuBarIcon(activity: model.activity, awake: model.awake, model: model)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
-/// The menu bar icon: the drive icon normally, a pulsing red pill with the reading when RAM or CPU is too high.
+/// The menu bar icon: the drive icon normally, a cup while Keep Awake is on, and a pulsing red pill with the
+/// reading when RAM or CPU is too high.
 private struct MenuBarIcon: View {
     @ObservedObject var activity: ActivityModel
+    @ObservedObject var awake: KeepAwakeModel
     let model: AppViewModel
 
     var body: some View {
@@ -69,7 +71,7 @@ private struct MenuBarIcon: View {
         if let badge = activity.alertBadge {
             Image(nsImage: MenuBarAlertImage.make(text: badge, pulse: activity.pulse))
         } else {
-            Image(systemName: "externaldrive.badge.checkmark")
+            Image(systemName: awake.isActive ? "cup.and.saucer.fill" : "externaldrive.badge.checkmark")
         }
     }
 }

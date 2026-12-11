@@ -36,6 +36,9 @@ enum SidebarSelection: Hashable {
     case services
     case files
     case updates
+    case power
+    case awake
+    case devTools
     case activity(ActivityPage)
 }
 
@@ -52,6 +55,9 @@ final class AppViewModel: ObservableObject {
     let services: ServicesModel
     let files = FilesModel()
     let updates: UpdatesModel
+    let power: PowerModel
+    let awake = KeepAwakeModel()
+    let devTools = DevToolsModel()
     let loginItem = LoginItem()
     let git: GitAccountsModel
     private var didLaunch = false
@@ -84,6 +90,7 @@ final class AppViewModel: ObservableObject {
         activity = ActivityModel(shell: shell, log: log)
         services = ServicesModel(shell: shell)
         updates = UpdatesModel(shell: shell)
+        power = PowerModel(shell: shell)
         git = GitAccountsModel(shell: shell)
         let env = CleanerEnvironment(shell: shell, log: log.sink,
                                      settings: settings.box, permissions: permissions)
@@ -110,6 +117,7 @@ final class AppViewModel: ObservableObject {
         }
         updater.check()
         activity.start()
+        if awake.startAtLaunch { awake.start(minutes: nil) }
         // Coming from the standalone switcher, which started at login: keep that behaviour.
         if git.importFromStandaloneApp(), !loginItem.isOn { loginItem.set(true) }
         git.start()

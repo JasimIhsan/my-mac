@@ -26,6 +26,9 @@ struct MenuBarView: View {
             GitAccountsMenuSection(git: model.git)
             Rectangle().fill(Theme.stroke).frame(height: 1)
 
+            KeepAwakeMenuSection(awake: model.awake)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+
             ServicesMenuSection(services: model.services)
             Rectangle().fill(Theme.stroke).frame(height: 1)
 

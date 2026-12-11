@@ -55,7 +55,7 @@ struct ContentView: View {
 
     private var showsActionBar: Bool {
         switch sidebar {
-        case .history, .uninstaller, .storage, .git, .services, .files, .updates, .activity: return false
+        case .history, .uninstaller, .storage, .git, .services, .files, .updates, .power, .awake, .devTools, .activity: return false
         default: return true
         }
     }
@@ -66,6 +66,12 @@ struct ContentView: View {
             HistoryView()
         case .uninstaller:
             UninstallerView(model: model.uninstaller)
+        case .devTools:
+            DevToolsView(model: model.devTools)
+        case .awake:
+            KeepAwakeView(awake: model.awake)
+        case .power:
+            PowerView(model: model.power)
         case .updates:
             UpdatesView(model: model.updates)
         case .files:

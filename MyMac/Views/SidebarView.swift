@@ -31,6 +31,12 @@ struct SidebarView: View {
                 ActivitySidebarSection(activity: model.activity, selection: $selection)
 
                 sectionTitle("Tools")
+                SidebarRow(title: "Utilities", icon: "wrench.and.screwdriver.fill", color: Theme.accent,
+                           detail: .none, isSelected: isSelected(.devTools)) { selection = .devTools }
+                SidebarRow(title: "Keep Awake", icon: "cup.and.saucer.fill", color: Theme.caution,
+                           detail: .none, isSelected: isSelected(.awake)) { selection = .awake }
+                SidebarRow(title: "Battery & Temp", icon: "bolt.batteryblock.fill", color: Theme.safe,
+                           detail: .none, isSelected: isSelected(.power)) { selection = .power }
                 SidebarRow(title: "Tool Updates", icon: "arrow.up.circle.fill", color: Theme.accent,
                            detail: .none, isSelected: isSelected(.updates)) { selection = .updates }
                 SidebarRow(title: "Large Files", icon: "doc.on.doc.fill", color: Theme.accent,

@@ -44,6 +44,9 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 | **App Uninstaller** | Removes an app with its caches, preferences, containers, launch agents, `/Library` files and installer receipts, and finds leftovers of apps you already deleted. |
 | **Activity monitor** | Memory, CPU, processes and listening ports, a memory and CPU history, and suggestions for what to quit. Only your own programs can be stopped. |
 | **System Data breakdown** | Explains what macOS counts as "System Data" and which parts can be freed. |
+| **Battery & temperature** | Battery charge, health and cycles, chip, battery and SSD temperatures, and the apps using the most energy. |
+| **Keep awake** | Stops the Mac sleeping for 15 minutes to 5 hours, or until you turn it off, from the menu bar. Can turn itself off on low battery. |
+| **Developer utilities** | JSON formatter, JWT decoder, Base64 and URL encoding, timestamp converter, UUIDs and hashes. Nothing leaves your Mac. |
 | **Tool updates** | Shows outdated Homebrew packages and apps, global npm packages and Rust, and updates them one at a time. Lists your installed language versions. |
 | **Large & duplicate files** | Finds big files and identical copies in the folders you choose, and moves the ones you pick to the Trash. One copy of each is always kept. |
 | **Services** | Starts, stops and restarts Homebrew services and Docker containers (whole Compose projects at once), from a page or the menu bar. |
