@@ -34,6 +34,7 @@ enum SidebarSelection: Hashable {
     case storage
     case git
     case services
+    case files
     case activity(ActivityPage)
 }
 
@@ -48,6 +49,7 @@ final class AppViewModel: ObservableObject {
     let activity: ActivityModel
     let storage = StorageModel()
     let services: ServicesModel
+    let files = FilesModel()
     let loginItem = LoginItem()
     let git: GitAccountsModel
     private var didLaunch = false
