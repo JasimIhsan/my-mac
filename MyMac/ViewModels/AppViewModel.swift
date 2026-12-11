@@ -35,6 +35,7 @@ enum SidebarSelection: Hashable {
     case git
     case services
     case files
+    case updates
     case activity(ActivityPage)
 }
 
@@ -50,6 +51,7 @@ final class AppViewModel: ObservableObject {
     let storage = StorageModel()
     let services: ServicesModel
     let files = FilesModel()
+    let updates: UpdatesModel
     let loginItem = LoginItem()
     let git: GitAccountsModel
     private var didLaunch = false
@@ -81,6 +83,7 @@ final class AppViewModel: ObservableObject {
         updater = UpdaterModel(shell: shell, log: log)
         activity = ActivityModel(shell: shell, log: log)
         services = ServicesModel(shell: shell)
+        updates = UpdatesModel(shell: shell)
         git = GitAccountsModel(shell: shell)
         let env = CleanerEnvironment(shell: shell, log: log.sink,
                                      settings: settings.box, permissions: permissions)

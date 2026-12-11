@@ -31,6 +31,8 @@ struct SidebarView: View {
                 ActivitySidebarSection(activity: model.activity, selection: $selection)
 
                 sectionTitle("Tools")
+                SidebarRow(title: "Tool Updates", icon: "arrow.up.circle.fill", color: Theme.accent,
+                           detail: .none, isSelected: isSelected(.updates)) { selection = .updates }
                 SidebarRow(title: "Large Files", icon: "doc.on.doc.fill", color: Theme.accent,
                            detail: .none, isSelected: isSelected(.files)) { selection = .files }
                 SidebarRow(title: "Services", icon: "server.rack", color: Theme.activity,

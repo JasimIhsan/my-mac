@@ -23,10 +23,12 @@ final class ShellRunner: @unchecked Sendable {
     static let searchPaths: [String] = {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         return [
+            // A custom npm folder comes first, as it does in a shell set up to use one.
+            "\(home)/.npm-global/bin",
             "/opt/homebrew/bin", "/opt/homebrew/sbin", "/usr/local/bin",
             "\(home)/.docker/bin", "\(home)/.orbstack/bin",
             "/Applications/Docker.app/Contents/Resources/bin",
-            "\(home)/.cargo/bin", "\(home)/.local/bin", "\(home)/Library/pnpm",
+            "\(home)/.cargo/bin", "\(home)/.bun/bin", "\(home)/.local/bin", "\(home)/Library/pnpm",
             "\(home)/.pyenv/shims", "/Library/Frameworks/Python.framework/Versions/Current/bin",
             "\(home)/.pub-cache/bin", "\(home)/fvm/default/bin",
             "/usr/bin", "/bin", "/usr/sbin", "/sbin",
