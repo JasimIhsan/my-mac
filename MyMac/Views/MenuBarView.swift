@@ -26,6 +26,9 @@ struct MenuBarView: View {
             GitAccountsMenuSection(git: model.git)
             Rectangle().fill(Theme.stroke).frame(height: 1)
 
+            ServicesMenuSection(services: model.services)
+            Rectangle().fill(Theme.stroke).frame(height: 1)
+
             QuickCleanSection(storage: model.storage)
             Rectangle().fill(Theme.stroke).frame(height: 1)
 

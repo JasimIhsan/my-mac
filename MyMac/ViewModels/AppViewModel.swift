@@ -33,6 +33,7 @@ enum SidebarSelection: Hashable {
     case uninstaller
     case storage
     case git
+    case services
     case activity(ActivityPage)
 }
 
@@ -46,6 +47,7 @@ final class AppViewModel: ObservableObject {
     let updater: UpdaterModel
     let activity: ActivityModel
     let storage = StorageModel()
+    let services: ServicesModel
     let loginItem = LoginItem()
     let git: GitAccountsModel
     private var didLaunch = false
@@ -76,6 +78,7 @@ final class AppViewModel: ObservableObject {
         uninstaller = UninstallerModel(shell: shell, log: log, history: self.history)
         updater = UpdaterModel(shell: shell, log: log)
         activity = ActivityModel(shell: shell, log: log)
+        services = ServicesModel(shell: shell)
         git = GitAccountsModel(shell: shell)
         let env = CleanerEnvironment(shell: shell, log: log.sink,
                                      settings: settings.box, permissions: permissions)
