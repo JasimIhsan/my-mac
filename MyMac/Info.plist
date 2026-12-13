@@ -7,5 +7,9 @@
 	<string>$(SRCROOT)</string>
 	<key>MyMacBuildCommit</key>
 	<string>$(MYMAC_BUILD_COMMIT)</string>
+	<key>MyMacUpdateChannel</key>
+	<string>$(MYMAC_UPDATE_CHANNEL)</string>
+	<key>MyMacUpdateRepo</key>
+	<string>$(MYMAC_UPDATE_REPO)</string>
 </dict>
 </plist>

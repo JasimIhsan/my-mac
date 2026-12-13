@@ -1,8 +1,8 @@
 name: CI
 
+# Pull requests: test, then build the disk image so reviewers can try the change.
+# Pushes to main are tested and released by release.yml.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -17,9 +17,11 @@ jobs:
   build-and-test:
     name: Build and test
     runs-on: macos-15
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version number counts commits
 
       - name: Show Xcode version
         run: xcodebuild -version
@@ -30,20 +32,20 @@ jobs:
       - name: Generate the Xcode project
         run: xcodegen generate
 
-      - name: Build and run tests
+      - name: Run tests
         run: |
           xcodebuild test \
             -project MyMac.xcodeproj \
             -scheme MyMac \
             -destination 'platform=macOS' \
-            -derivedDataPath build 2>&1 | grep -E "error:|Test Case.*(failed|passed)|Executed|TEST (SUCCEEDED|FAILED)" ; exit "${PIPESTATUS[0]}"
+            -derivedDataPath build 2>&1 | grep -E "error:|Test Case.*failed|Executed|TEST (SUCCEEDED|FAILED)" ; exit "${PIPESTATUS[0]}"
 
-      - name: Build Release
-        run: |
-          xcodebuild build \
-            -project MyMac.xcodeproj \
-            -scheme MyMac \
-            -configuration Release \
-            -derivedDataPath build \
-            -quiet \
-            MYMAC_BUILD_COMMIT="${{ github.sha }}"
+      - name: Build the disk image
+        run: scripts/build-release.sh
+
+      - name: Upload the disk image
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyMac-pr-${{ github.event.pull_request.number || github.run_number }}
+          path: build/release/*.dmg
+          retention-days: 14
