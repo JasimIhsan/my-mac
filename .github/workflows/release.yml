@@ -1,25 +1,53 @@
-name: Release
+name: Build and Release
 
-# Every push to main (including merged pull requests) is tested, built into a disk image and
-# published as a GitHub Release. The installed app checks the latest release to offer updates.
+# One workflow, three steps you can follow in the Actions tab:
+#   Test  →  Build DMG  →  Publish release
+# Pull requests stop after "Build DMG": the disk image is attached to the run so the change can be tried.
+# Pushes to main (including merged pull requests) also publish a GitHub Release, which the README's
+# download button and the app's updater use.
 on:
   push:
     branches: [main]
+  pull_request:
   workflow_dispatch:
 
-# Releases go out one at a time and in order.
 concurrency:
-  group: release
-  cancel-in-progress: false
+  # A newer push to the same pull request replaces the older run; releases from main go out in order.
+  group: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || 'release' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
-  contents: write # create the release and its tag
+  contents: read
 
 jobs:
-  release:
-    name: Test, build and release
+  test:
+    name: Test
     runs-on: macos-15
-    timeout-minutes: 60
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Run the tests
+        run: |
+          xcodebuild test \
+            -project MyMac.xcodeproj \
+            -scheme MyMac \
+            -destination 'platform=macOS' \
+            -derivedDataPath build 2>&1 | grep -E "error:|Test Case.*failed|Executed|TEST (SUCCEEDED|FAILED)" ; exit "${PIPESTATUS[0]}"
+
+  build:
+    name: Build DMG
+    needs: test
+    runs-on: macos-15
+    timeout-minutes: 40
+    outputs:
+      version: ${{ steps.build.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,31 +56,10 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
-      - name: Generate the Xcode project
-        run: xcodegen generate
-
-      - name: Run tests
-        run: |
-          xcodebuild test \
-            -project MyMac.xcodeproj \
-            -scheme MyMac \
-            -destination 'platform=macOS' \
-            -derivedDataPath build 2>&1 | grep -E "error:|Test Case.*failed|Executed|TEST (SUCCEEDED|FAILED)" ; exit "${PIPESTATUS[0]}"
-
-      - name: Work out the version
-        id: version
-        run: |
-          version=$(scripts/version.sh)
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "v$version is already released; nothing to do."
-          fi
-
       # Optional: with a Developer ID certificate in the repository secrets, the app is signed and
       # notarized, so it opens without any warning. See CONTRIBUTING.md → Signing and notarizing.
       - name: Import the signing certificate
-        if: steps.version.outputs.exists != 'true'
+        if: github.event_name != 'pull_request'
         env:
           MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -74,30 +81,59 @@ jobs:
           identity=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application[^"]*"' | head -1 | tr -d '"')
           echo "MYMAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
 
-      - name: Build the disk image
-        if: steps.version.outputs.exists != 'true'
+      - name: Build the universal disk image
+        id: build
         env:
           MYMAC_UPDATE_REPO: ${{ github.repository }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: scripts/build-release.sh
-
-      - name: Publish the release
-        if: steps.version.outputs.exists != 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
         run: |
-          # The same file name every time, so .../releases/latest/download/MyMac.dmg
+          version=$(scripts/build-release.sh)
+          # The same file name in every release, so .../releases/latest/download/MyMac.dmg
           # (the README's download button) always gets the newest version.
           cd build/release
-          cp "MyMac-$VERSION.dmg" MyMac.dmg
+          mv "MyMac-$version.dmg" MyMac.dmg
+          rm -f "MyMac-$version.dmg.sha256"
           shasum -a 256 MyMac.dmg > MyMac.dmg.sha256
-          gh release create "v$VERSION" \
-            MyMac.dmg \
-            MyMac.dmg.sha256 \
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "Built My Mac $version" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Attach the disk image to this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: MyMac-${{ steps.build.outputs.version }}
+          path: |
+            build/release/MyMac.dmg
+            build/release/MyMac.dmg.sha256
+          retention-days: 14
+
+  release:
+    name: Publish release
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release and its tag
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MyMac-${{ needs.build.outputs.version }}
+
+      - name: Publish v${{ needs.build.outputs.version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          if gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "v$VERSION is already released; nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          gh release create "v$VERSION" MyMac.dmg MyMac.dmg.sha256 \
+            --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --title "My Mac $VERSION" \
             --generate-notes \
             --latest
+          echo "Published [My Mac $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/v$VERSION)" >> "$GITHUB_STEP_SUMMARY"

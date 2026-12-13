@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://github.com/JasimIhsan/my-mac/releases/latest"><img src="https://img.shields.io/github/v/release/JasimIhsan/my-mac?label=download" alt="Latest release"></a>
-  <a href="https://github.com/JasimIhsan/my-mac/actions/workflows/release.yml"><img src="https://github.com/JasimIhsan/my-mac/actions/workflows/release.yml/badge.svg" alt="Release"></a>
+  <a href="https://github.com/JasimIhsan/my-mac/actions/workflows/release.yml"><img src="https://github.com/JasimIhsan/my-mac/actions/workflows/release.yml/badge.svg" alt="Build and Release"></a>
   <img src="https://img.shields.io/badge/macOS-13%2B-blue" alt="macOS 13+">
   <img src="https://img.shields.io/badge/Apple%20silicon%20%2B%20Intel-universal-informational" alt="Universal">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>

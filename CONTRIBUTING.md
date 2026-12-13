@@ -92,7 +92,7 @@ scripts/build-release.sh    Build the universal disk image (used by the release 
 scripts/version.sh          Print the version number
 scripts/make-icon.swift     Draw the app icon
 docs/                       How My Mac works, the cleaner reference, README images
-.github/workflows           CI for pull requests, releases for main
+.github/workflows           Build and Release: tests, disk image, GitHub Release
 ```
 
 ## Ground rules
@@ -131,7 +131,7 @@ Views and view models live together in `MyMac/Features/<area>`. Use the colors, 
 2. Make the change, with tests. Keep a pull request to one change.
 3. Run the tests, then try it in the app (for anything that deletes files, try a dry run first).
 4. Push the branch and open a pull request. Fill in the checklist in the template.
-5. CI runs the tests and builds the disk image. You can download it from the **Artifacts** of the CI run to try the exact build.
+5. The **Build and Release** workflow runs the tests and builds the disk image. Download it from the **Artifacts** at the bottom of the run to try the exact build.
 6. A maintainer reviews it. Once it's approved and merged, it ships in the next release automatically.
 
 Write commit messages that say what changed and why ("Keep the port list sorted after a refresh"), not how.
@@ -140,20 +140,21 @@ Write commit messages that say what changed and why ("Keep the port list sorted 
 
 Versions look like `0.1.57`: the major.minor in [`VERSION`](VERSION), then the number of commits on `main`. Every push to `main` gets a higher number without anyone bumping it. Change `VERSION` (say to `0.2` or `1.0`) for a bigger release; the last number keeps counting.
 
-Every push to `main`, including a merged pull request, runs [`release.yml`](.github/workflows/release.yml):
+One workflow, **Build and Release** ([`release.yml`](.github/workflows/release.yml)), does everything, in three jobs you can follow in the Actions tab:
 
-1. runs the tests;
-2. builds a universal Release (Apple silicon and Intel, macOS 13+) with `scripts/build-release.sh`;
-3. signs and notarizes it, if the signing secrets are set;
-4. publishes a GitHub Release `v<version>` with the disk image (`MyMac.dmg`) and its SHA-256 checksum, and release notes made from the merged pull requests.
+| Job | Pull requests | Pushes to `main` |
+|---|---|---|
+| **Test** | Runs the tests | Runs the tests |
+| **Build DMG** | Builds the universal disk image (Apple silicon and Intel, macOS 13+) with `scripts/build-release.sh` and attaches it to the run | Same, and signs and notarizes it if the signing secrets are set |
+| **Publish release** | Skipped | Publishes a GitHub Release `v<version>` with `MyMac.dmg`, its SHA-256 checksum, and release notes made from the merged pull requests |
+
+A merged pull request is a push to `main`, so it is released automatically.
 
 The disk image has the same name in every release, so the README's download button, `https://github.com/JasimIhsan/my-mac/releases/latest/download/MyMac.dmg`, always gets the newest one. Keep that name if you change the workflow.
 
 The installed app reads the latest release from `https://api.github.com/repos/<owner>/<repo>/releases/latest` and offers it when its version is higher. Drafts and pre-releases are never offered. Settings and history live outside the app bundle, so an update keeps them.
 
-To release by hand, run the **Release** workflow from the Actions tab. If that version already has a release, it does nothing.
-
-Pull requests run [`ci.yml`](.github/workflows/ci.yml): tests and a disk image uploaded as an artifact, with no release.
+To release by hand, run **Build and Release** from the Actions tab (**Run workflow**, branch `main`). If that version already has a release, it does nothing.
 
 ## Signing and notarizing
 
