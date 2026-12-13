@@ -17,6 +17,16 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-green" alt="MIT license"></a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/JasimIhsan/my-mac/releases/latest/download/MyMac.dmg">
+    <img src="https://img.shields.io/badge/Download%20for%20macOS-0A84FF?style=for-the-badge&logo=apple&logoColor=white" height="44" alt="Download My Mac for macOS">
+  </a>
+</p>
+
+<p align="center">
+  <sub>Always the latest version · macOS 13 or later · Apple silicon and Intel · <a href="https://github.com/JasimIhsan/my-mac/releases">All releases</a></sub>
+</p>
+
 ---
 
 Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runtimes and app caches can take tens of gigabytes without you noticing. My Mac shows what each one is and how safe it is to remove, and cleans it item by item or in one click. It also uninstalls apps with everything they leave behind, shows what is using your memory, CPU and ports, and puts Keep Awake, Git accounts and your dev services in the menu bar.
@@ -39,7 +49,7 @@ Docker images, `node_modules`, Xcode DerivedData, Gradle caches, simulator runti
 
 ## Download
 
-1. Download **MyMac-x.y.z.dmg** from the [latest release](https://github.com/JasimIhsan/my-mac/releases/latest).
+1. Click **[Download for macOS](https://github.com/JasimIhsan/my-mac/releases/latest/download/MyMac.dmg)**. It always downloads the newest version (**MyMac.dmg**), and the [latest release](https://github.com/JasimIhsan/my-mac/releases/latest) page shows what changed.
 2. Open it and drag **My Mac** onto **Applications**.
 3. Open My Mac from Applications.
 

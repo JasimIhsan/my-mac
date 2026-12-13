@@ -89,9 +89,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.version.outputs.version }}
         run: |
+          # The same file name every time, so .../releases/latest/download/MyMac.dmg
+          # (the README's download button) always gets the newest version.
+          cd build/release
+          cp "MyMac-$VERSION.dmg" MyMac.dmg
+          shasum -a 256 MyMac.dmg > MyMac.dmg.sha256
           gh release create "v$VERSION" \
-            build/release/MyMac-$VERSION.dmg \
-            build/release/MyMac-$VERSION.dmg.sha256 \
+            MyMac.dmg \
+            MyMac.dmg.sha256 \
             --target "$GITHUB_SHA" \
             --title "My Mac $VERSION" \
             --generate-notes \

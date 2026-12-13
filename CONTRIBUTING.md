@@ -145,7 +145,9 @@ Every push to `main`, including a merged pull request, runs [`release.yml`](.git
 1. runs the tests;
 2. builds a universal Release (Apple silicon and Intel, macOS 13+) with `scripts/build-release.sh`;
 3. signs and notarizes it, if the signing secrets are set;
-4. publishes a GitHub Release `v<version>` with the disk image and its SHA-256 checksum, and release notes made from the merged pull requests.
+4. publishes a GitHub Release `v<version>` with the disk image (`MyMac.dmg`) and its SHA-256 checksum, and release notes made from the merged pull requests.
+
+The disk image has the same name in every release, so the README's download button, `https://github.com/JasimIhsan/my-mac/releases/latest/download/MyMac.dmg`, always gets the newest one. Keep that name if you change the workflow.
 
 The installed app reads the latest release from `https://api.github.com/repos/<owner>/<repo>/releases/latest` and offers it when its version is higher. Drafts and pre-releases are never offered. Settings and history live outside the app bundle, so an update keeps them.
 

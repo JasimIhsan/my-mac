@@ -2,6 +2,13 @@ name: CI
 
 # Pull requests: test, then build the disk image so reviewers can try the change.
 # Pushes to main are tested and released by release.yml.
+
+# The title shown in the Actions list, e.g. "Check PR #12: Fix the port list".
+run-name: >-
+  ${{ github.event_name == 'pull_request'
+      && format('Check PR #{0}: {1}', github.event.pull_request.number, github.event.pull_request.title)
+      || 'Check (started by hand)' }}
+
 on:
   pull_request:
   workflow_dispatch:
