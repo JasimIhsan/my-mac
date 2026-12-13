@@ -1,0 +1,98 @@
+name: Release
+
+# Every push to main (including merged pull requests) is tested, built into a disk image and
+# published as a GitHub Release. The installed app checks the latest release to offer updates.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Releases go out one at a time and in order.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: write # create the release and its tag
+
+jobs:
+  release:
+    name: Test, build and release
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version number counts commits
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate the Xcode project
+        run: xcodegen generate
+
+      - name: Run tests
+        run: |
+          xcodebuild test \
+            -project MyMac.xcodeproj \
+            -scheme MyMac \
+            -destination 'platform=macOS' \
+            -derivedDataPath build 2>&1 | grep -E "error:|Test Case.*failed|Executed|TEST (SUCCEEDED|FAILED)" ; exit "${PIPESTATUS[0]}"
+
+      - name: Work out the version
+        id: version
+        run: |
+          version=$(scripts/version.sh)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "v$version is already released; nothing to do."
+          fi
+
+      # Optional: with a Developer ID certificate in the repository secrets, the app is signed and
+      # notarized, so it opens without any warning. See CONTRIBUTING.md → Signing and notarizing.
+      - name: Import the signing certificate
+        if: steps.version.outputs.exists != 'true'
+        env:
+          MACOS_CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+        run: |
+          if [[ -z "$MACOS_CERTIFICATE" ]]; then
+            echo "No signing certificate: the app will be ad-hoc signed."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 16)
+          echo "$MACOS_CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$MACOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$password" "$keychain" >/dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          rm "$RUNNER_TEMP/certificate.p12"
+          identity=$(security find-identity -v -p codesigning "$keychain" | grep -o '"Developer ID Application[^"]*"' | head -1 | tr -d '"')
+          echo "MYMAC_SIGN_IDENTITY=$identity" >> "$GITHUB_ENV"
+
+      - name: Build the disk image
+        if: steps.version.outputs.exists != 'true'
+        env:
+          MYMAC_UPDATE_REPO: ${{ github.repository }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: scripts/build-release.sh
+
+      - name: Publish the release
+        if: steps.version.outputs.exists != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            build/release/MyMac-$VERSION.dmg \
+            build/release/MyMac-$VERSION.dmg.sha256 \
+            --target "$GITHUB_SHA" \
+            --title "My Mac $VERSION" \
+            --generate-notes \
+            --latest

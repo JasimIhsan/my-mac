@@ -34,6 +34,11 @@ targets:
         INFOPLIST_FILE: MyMac/Info.plist
         # Set by scripts/install.sh and the in-app updater to the git commit being built.
         MYMAC_BUILD_COMMIT: ""
+        # "release" for builds published on GitHub (they update from GitHub Releases);
+        # "source" for builds made from a clone (they rebuild from that folder).
+        MYMAC_UPDATE_CHANNEL: source
+        # Where GitHub Releases are published: owner/repository.
+        MYMAC_UPDATE_REPO: JasimIhsan/my-mac
   MyMacTests:
     type: bundle.unit-test
     platform: macOS

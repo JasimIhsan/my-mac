@@ -11,8 +11,8 @@ enum RiskLevel: Int, Codable, Comparable, CaseIterable, Sendable {
     var label: String {
         switch self {
         case .safe: return "Safe"
-        case .caution: return "Caution"
-        case .danger: return "Danger"
+        case .caution: return "Check first"
+        case .danger: return "Risky"
         }
     }
 }

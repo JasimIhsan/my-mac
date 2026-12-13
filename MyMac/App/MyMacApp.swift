@@ -11,6 +11,7 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
                 .environmentObject(model.history)
+                .environmentObject(model.navigator)
                 .frame(minWidth: 980, minHeight: 600)
                 .task { model.launch() }
                 .onReceive(NotificationCenter.default.publisher(for: BackgroundLaunch.didBecomeRegular)) { _ in
@@ -27,7 +28,19 @@ struct MyMacApp: App {
                 }
             }
             CommandGroup(after: .newItem) {
-                Button("Rescan") { model.rescan() }.keyboardShortcut("r")
+                Button("Scan Again") { model.rescan() }.keyboardShortcut("r")
+            }
+            CommandGroup(before: .sidebar) {
+                ForEach(Array(SidebarItem.allCases.enumerated()), id: \.element) { index, item in
+                    // Only the first nine have a number key.
+                    if index < 9 {
+                        Button(item.title) { model.navigator.select(item) }
+                            .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
+                    } else {
+                        Button(item.title) { model.navigator.select(item) }
+                    }
+                }
+                Divider()
             }
         }
 
@@ -48,17 +61,16 @@ struct MyMacApp: App {
                 .environmentObject(model)
                 .environmentObject(model.settings)
         } label: {
-            MenuBarIcon(activity: model.activity, awake: model.awake, model: model)
+            MenuBarIcon(activity: model.activity, model: model)
         }
         .menuBarExtraStyle(.window)
     }
 }
 
-/// The menu bar icon: the drive icon normally, a cup while Keep Awake is on, and a pulsing red pill with the
-/// reading when RAM or CPU is too high.
+/// The menu bar icon. It stays the same laptop whatever is switched on, and changes only to warn,
+/// with a pulsing red pill showing the reading, when RAM or CPU is too high.
 private struct MenuBarIcon: View {
     @ObservedObject var activity: ActivityModel
-    @ObservedObject var awake: KeepAwakeModel
     let model: AppViewModel
 
     var body: some View {
@@ -71,7 +83,7 @@ private struct MenuBarIcon: View {
         if let badge = activity.alertBadge {
             Image(nsImage: MenuBarAlertImage.make(text: badge, pulse: activity.pulse))
         } else {
-            Image(systemName: awake.isActive ? "cup.and.saucer.fill" : "externaldrive.badge.checkmark")
+            Image(systemName: "laptopcomputer").accessibilityLabel("My Mac")
         }
     }
 }

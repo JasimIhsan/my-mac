@@ -1,7 +1,7 @@
 #!/bin/zsh
 # Builds My Mac (Release) and installs it in /Applications.
 #   scripts/install.sh          build and install
-#   scripts/install.sh --dmg    also make build/My Mac.dmg to install on another Mac
+# To make a disk image for other Macs, use scripts/build-release.sh.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -19,6 +19,7 @@ COMMIT=$(git rev-parse HEAD 2>/dev/null || echo "")
 
 echo "Building $APP_NAME (Release)…"
 xcodebuild -project MyMac.xcodeproj -scheme MyMac -configuration Release -derivedDataPath build build \
+  MARKETING_VERSION="$(scripts/version.sh)" CURRENT_PROJECT_VERSION="$(scripts/version.sh --build)" \
   MYMAC_BUILD_COMMIT="$COMMIT" 2>&1 \
   | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
 [[ -d "$BUILT" ]] || { echo "Build failed: $BUILT not found" >&2; exit 1; }
@@ -43,15 +44,5 @@ ditto "$BUILT" "$DEST"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$DEST" || true
 touch "$DEST"
 echo "Installed $DEST"
-
-if [[ "${1:-}" == "--dmg" ]]; then
-  STAGE=$(mktemp -d)
-  ditto "$DEST" "$STAGE/$APP_NAME.app"
-  ln -s /Applications "$STAGE/Applications"
-  rm -f "build/$APP_NAME.dmg"
-  hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -ov -format UDZO "build/$APP_NAME.dmg" >/dev/null
-  rm -rf "$STAGE"
-  echo "Disk image: build/$APP_NAME.dmg"
-fi
 
 open "$DEST"
