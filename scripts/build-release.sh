@@ -40,13 +40,39 @@ if [[ -n "${MYMAC_SIGN_IDENTITY:-}" ]]; then
 fi
 codesign --verify --deep --strict "$BUILT"
 
+# The disk image opens as a designed installer window: the app on the left, Applications on the
+# right, an arrow between them. Finder lays the window out on the writable image (scripts/dmg/layout.applescript);
+# if Finder can't be scripted, the image still works, just without the design.
 mkdir -p "$OUT"
-STAGE=$(mktemp -d)
-trap 'rm -rf "$STAGE"' EXIT
+WORK=$(mktemp -d)
+DEVICE=""
+trap '[[ -n "$DEVICE" ]] && hdiutil detach "$DEVICE" -quiet 2>/dev/null; rm -rf "$WORK"' EXIT
+STAGE="$WORK/stage"
+mkdir -p "$STAGE/.background" "$WORK/mnt"
 ditto "$BUILT" "$STAGE/$APP_NAME.app"
 ln -s /Applications "$STAGE/Applications"
+swift scripts/dmg/background.swift "$WORK" >&2
+tiffutil -cathidpicheck "$WORK/background.png" "$WORK/background@2x.png" -out "$STAGE/.background/background.tiff" 2>/dev/null
+icon=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIconFile" "$BUILT/Contents/Info.plist" 2>/dev/null || echo AppIcon)
+[[ -f "$BUILT/Contents/Resources/${icon%.icns}.icns" ]] && cp "$BUILT/Contents/Resources/${icon%.icns}.icns" "$STAGE/.VolumeIcon.icns"
+
+# Build writable, mark the custom volume icon, then compress.
+hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDRW -ov "$WORK/rw.dmg" >/dev/null 2>&1
+DEVICE=$(hdiutil attach "$WORK/rw.dmg" -nobrowse -noautoopen -mountpoint "$WORK/mnt" | awk 'NR==1 {print $1}')
+if [[ -f "$WORK/mnt/.VolumeIcon.icns" ]]; then
+  # Finder info with the "has custom icon" flag (0x0400) set.
+  xattr -wx com.apple.FinderInfo "0000000000000000040000000000000000000000000000000000000000000000" "$WORK/mnt"
+fi
+if osascript scripts/dmg/layout.applescript "$WORK/mnt" >&2; then
+  sleep 2   # let Finder finish writing .DS_Store
+else
+  echo "warning: Finder couldn't lay out the installer window; using the plain layout" >&2
+fi
+rm -rf "$WORK/mnt/.fseventsd"
+hdiutil detach "$DEVICE" -quiet
+DEVICE=""
 rm -f "$DMG"
-hdiutil create -volname "$APP_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null
+hdiutil convert "$WORK/rw.dmg" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null 2>&1
 
 if [[ -n "${MYMAC_SIGN_IDENTITY:-}" ]]; then
   codesign --force --timestamp --sign "$MYMAC_SIGN_IDENTITY" "$DMG"

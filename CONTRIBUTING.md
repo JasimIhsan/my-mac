@@ -89,6 +89,7 @@ MyMac/Cleaners              One file per cleaner
 MyMacTests                  Unit tests
 scripts/install.sh          Build Release and install in /Applications
 scripts/build-release.sh    Build the universal disk image (used by the release workflow)
+scripts/dmg/                The installer window: background drawing and Finder layout
 scripts/version.sh          Print the version number
 scripts/make-icon.swift     Draw the app icon
 docs/                       How My Mac works, the cleaner reference, README images
@@ -149,6 +150,8 @@ One workflow, **Build and Release** ([`release.yml`](.github/workflows/release.y
 | **Publish release** | Skipped | Publishes a GitHub Release `v<version>` with `MyMac.dmg`, its SHA-256 checksum, and release notes made from the merged pull requests |
 
 A merged pull request is a push to `main`, so it is released automatically.
+
+The disk image opens as an installer window: the app and the Applications folder side by side on a drawn background. [`scripts/dmg/background.swift`](scripts/dmg/background.swift) draws the background and [`scripts/dmg/layout.applescript`](scripts/dmg/layout.applescript) has Finder place the icons; keep their icon positions in step. The first time you build it locally, macOS asks to let your terminal control Finder.
 
 The disk image has the same name in every release, so the README's download button, `https://github.com/JasimIhsan/my-mac/releases/latest/download/MyMac.dmg`, always gets the newest one. Keep that name if you change the workflow.
 
