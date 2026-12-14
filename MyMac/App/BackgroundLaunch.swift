@@ -21,7 +21,7 @@ final class LoginItem: ObservableObject {
         do {
             if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
         } catch {
-            errorMessage = error.localizedDescription
+            errorMessage = UserMessage.failure(on ? "turn on Open at Login" : "turn off Open at Login", error: error).displayText
         }
         refresh()
     }

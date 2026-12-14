@@ -247,7 +247,8 @@ final class AppViewModel: ObservableObject {
                     do {
                         total.merge(try await cleaner.clean(items: group, dryRun: dryRun))
                     } catch {
-                        total.failures += group.map { CleanFailure(itemName: $0.name, message: error.localizedDescription) }
+                        let message = UserMessage.from(error, action: "clean this up").displayText
+                        total.failures += group.map { CleanFailure(itemName: $0.name, message: message) }
                     }
                 }
             }

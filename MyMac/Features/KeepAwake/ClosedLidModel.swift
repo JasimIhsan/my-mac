@@ -73,7 +73,7 @@ final class ClosedLidModel: ObservableObject {
         guard result.succeeded else {
             try? FileManager.default.removeItem(at: file)
             message = result.stderr.contains("-128") ? "Cancelled. Lid-closed mode is off."
-                                                     : "Couldn't turn it on. See the log for details."
+                                                     : "Couldn't turn it on.\(AppEnvironment.logHint)"
             return
         }
         flag = file
@@ -172,7 +172,7 @@ final class ClosedLidModel: ObservableObject {
         passwordFree = FileManager.default.fileExists(atPath: ClosedLid.ruleFile)
         guard result.succeeded else {
             message = result.stderr.contains("-128") ? "Cancelled. Nothing was changed."
-                                                     : "Couldn't set it up. See the log for details."
+                                                     : "Couldn't set it up.\(AppEnvironment.logHint)"
             return
         }
         // Listing a command with -n only succeeds if sudo actually reads the rule.

@@ -25,8 +25,13 @@ struct FilesView: View {
             }
             folderBar.padding(.horizontal, Theme.margin).padding(.bottom, 12)
             if let message = model.message {
-                Banner(style: .info, title: "Done", message: message, onDismiss: { model.message = nil })
-                    .padding(.horizontal, Theme.margin).padding(.bottom, 12)
+                VStack(alignment: .leading, spacing: 6) {
+                    Banner(style: model.messageIsWarning ? .warning : .info,
+                           title: model.messageIsWarning ? "Some files stayed" : "Done",
+                           message: message, onDismiss: { model.message = nil })
+                    TechnicalDetail(detail: model.messageDetail)
+                }
+                .padding(.horizontal, Theme.margin).padding(.bottom, 12)
             }
             if model.isScanning {
                 EmptyState(icon: "magnifyingglass", title: model.progress, loading: true)

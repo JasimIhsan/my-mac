@@ -102,12 +102,15 @@ struct CleanerNotice: Hashable, Sendable {
 enum CleanerError: LocalizedError {
     case pathRejected(String)
     case toolFailed(String)
+    /// A failure already written for the user, with its developer detail.
+    case failed(UserMessage)
     case notImplemented
 
     var errorDescription: String? {
         switch self {
         case .pathRejected(let m): return "Refused: \(m)"
         case .toolFailed(let m): return m
+        case .failed(let m): return m.text
         case .notImplemented: return "This cleaner isn't implemented yet."
         }
     }

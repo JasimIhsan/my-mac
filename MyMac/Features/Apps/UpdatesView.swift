@@ -27,10 +27,20 @@ struct UpdatesView: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 6) {
+                        if model.checkedAt != nil && !model.available.isEmpty && !model.missing.isEmpty {
+                            Label("Not checked because they aren't installed: "
+                                  + model.missing.compactMap { ToolCatalog.name(for: $0) }.joined(separator: ", ") + ".",
+                                  systemImage: "info.circle")
+                                .font(Theme.caption).foregroundStyle(Theme.textTertiary)
+                        }
                         ForEach(model.problems, id: \.self) { problem in
                             Banner(style: .warning, title: "Incomplete check", message: problem)
                         }
-                        if model.packages.isEmpty && model.checkedAt != nil && model.problems.isEmpty {
+                        if model.checkedAt != nil && model.available.isEmpty {
+                            MissingToolView(command: "brew", feature: "Checking for tool updates") {
+                                Task { await model.check() }
+                            }
+                        } else if model.packages.isEmpty && model.checkedAt != nil && model.problems.isEmpty {
                             Label("Everything is up to date.", systemImage: "checkmark.circle.fill")
                                 .font(Theme.headline).foregroundStyle(Theme.safe).padding(.vertical, 8)
                         }

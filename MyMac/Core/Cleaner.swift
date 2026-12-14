@@ -126,7 +126,7 @@ final class CleanerEnvironment: @unchecked Sendable {
                 result.freedBytes += freed
                 result.cleaned.append(item)
             } catch {
-                result.failures.append(CleanFailure(itemName: item.name, message: error.localizedDescription))
+                result.failures.append(CleanFailure(itemName: item.name, message: UserMessage.from(error, action: "clean this up").displayText))
             }
         }
         return result
@@ -136,7 +136,7 @@ final class CleanerEnvironment: @unchecked Sendable {
                           validator: PathValidator, dryRun: Bool) async throws -> Int64 {
         let command = ([tool] + args).map(ShellRunner.quote).joined(separator: " ")
         if shell.which(tool) == nil {
-            guard let fallback else { throw CleanerError.toolFailed("\(tool) is not installed") }
+            guard let fallback else { throw CleanerError.toolFailed(ToolCatalog.missingMessage(tool)) }
             logInfo("\(tool) isn't installed; deleting \(fallback.path) instead")
             return try await delete(fallback, validator: validator, knownSize: item.size, dryRun: dryRun)
         }
@@ -146,8 +146,9 @@ final class CleanerEnvironment: @unchecked Sendable {
         }
         let result = await shell.run(tool, args, timeout: 600)
         guard result.succeeded else {
-            let message = result.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            throw CleanerError.toolFailed("\(command) failed: \(message.isEmpty ? "exit \(result.exitCode)" : message)")
+            var message = result.failureMessage("clean this up", tool: tool)
+            message.detail = "$ \(command)\n" + (message.detail ?? "")
+            throw CleanerError.failed(message)
         }
         if let measureURL {
             let after = SizeCalculator.exists(measureURL) ? measure(measureURL).bytes : 0

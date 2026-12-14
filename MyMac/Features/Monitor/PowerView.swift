@@ -48,8 +48,8 @@ struct PowerView: View {
                 LazyVGrid(columns: columns, spacing: 10) {
                     tile("Charge", "\(battery.percent)%",
                          color: battery.percent <= 20 && !battery.onPower ? Theme.danger : Theme.textPrimary)
-                    tile("Capacity left", model.health?.maximumCapacity ?? "…")
-                    tile("Condition", model.health?.condition ?? "…",
+                    tile("Capacity left", model.health?.maximumCapacity ?? (model.healthUnavailable ? "Not available" : "…"))
+                    tile("Condition", model.health?.condition ?? (model.healthUnavailable ? "Not available" : "…"),
                          color: model.health?.condition.map { $0 == "Normal" ? Theme.safe : Theme.caution } ?? Theme.textPrimary)
                     tile("Charge cycles", battery.cycleCount.map(String.init) ?? "—")
                 }
@@ -125,6 +125,9 @@ struct PowerView: View {
                 }
                 Text("Energy impact, the same score Activity Monitor shows.")
                     .font(Theme.caption).foregroundStyle(Theme.textTertiary)
+            } else if model.energyUnavailable {
+                Text("macOS didn't share energy figures this time. They'll appear on the next refresh.")
+                    .font(Theme.caption).foregroundStyle(Theme.textSecondary)
             } else {
                 HStack(spacing: 6) {
                     ProgressView().controlSize(.small)

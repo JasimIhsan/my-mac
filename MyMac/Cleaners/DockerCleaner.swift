@@ -28,7 +28,9 @@ final class DockerCleaner: Cleaner, @unchecked Sendable {
         noticeBox.notice = nil
         guard env.shell.which("docker") != nil else {
             noticeBox.notice = CleanerNotice(kind: .info, title: "Docker isn't installed",
-                message: "No docker command was found in /opt/homebrew/bin, /usr/local/bin or ~/.docker/bin.")
+                message: AppEnvironment.isDeveloperBuild
+                    ? "No docker command was found in " + ShellRunner.searchPaths.joined(separator: ", ") + "."
+                    : "Install Docker Desktop or OrbStack to clean up Docker images and build cache.")
             return []
         }
         let info = await env.shell.run("docker", ["info", "--format", "{{.ServerVersion}}"], timeout: 20)
@@ -38,7 +40,8 @@ final class DockerCleaner: Cleaner, @unchecked Sendable {
                 title: daemonDown ? "Docker isn't running" : "Docker didn't respond",
                 message: daemonDown
                     ? "Start Docker Desktop (or OrbStack / Colima), wait until it's ready, then press Rescan."
-                    : info.stderr.trimmingCharacters(in: .whitespacesAndNewlines))
+                    : UserMessage.failure("Docker is installed but didn't answer. Restart Docker and press Rescan.",
+                                          detail: info.technicalDetail).displayText)
             return []
         }
 
@@ -52,7 +55,7 @@ final class DockerCleaner: Cleaner, @unchecked Sendable {
         let table = await env.shell.run("docker", ["system", "df"], timeout: 60)
         guard table.succeeded, let rows = try? DockerParser.parseSummaryTable(table.stdout) else {
             noticeBox.notice = CleanerNotice(kind: .error, title: "Couldn't read Docker disk usage",
-                                             message: "See the Log for the docker output.")
+                                             message: AppEnvironment.isDeveloperBuild ? "See the Log for the docker output." : "Press Rescan to try again.")
             return []
         }
         noticeBox.notice = CleanerNotice(kind: .info, title: "Showing totals only",

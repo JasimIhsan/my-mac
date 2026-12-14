@@ -47,7 +47,7 @@ struct ServicesView: View {
     @ViewBuilder private var brewSection: some View {
         switch model.brewAvailability {
         case .notInstalled: note("Homebrew isn't installed.")
-        case .notRunning: note("Couldn't read Homebrew's services. See the log for details.")
+        case .notRunning: note("Couldn't read Homebrew's services. Press Refresh to try again.\(AppEnvironment.logHint)")
         default:
             if model.brew.isEmpty { note("No Homebrew services installed.") }
             ForEach(model.brew) { service in

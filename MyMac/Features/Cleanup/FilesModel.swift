@@ -9,6 +9,9 @@ final class FilesModel: ObservableObject {
     @Published private(set) var progress = ""
     @Published private(set) var selected: Set<String> = []
     @Published var message: String?
+    /// The paths that couldn't be moved and why, for developer builds.
+    @Published var messageDetail: String?
+    @Published var messageIsWarning = false
 
     private var task: Task<Void, Never>?
     private let defaults: UserDefaults
@@ -97,13 +100,14 @@ final class FilesModel: ObservableObject {
         guard var current = result else { return }
         var moved: Set<String> = []
         var freed: Int64 = 0
+        var problems: [String] = []
         for file in FileFinder.removable(selected, in: current) {
             do {
                 try FileManager.default.trashItem(at: URL(fileURLWithPath: file.path), resultingItemURL: nil)
                 moved.insert(file.path)
                 freed += file.diskSize
             } catch {
-                // Counted below with the others that stayed.
+                problems.append("\(file.path): \(error.localizedDescription)")
             }
         }
         let kept = selected.count - moved.count
@@ -118,5 +122,7 @@ final class FilesModel: ObservableObject {
         message = "Moved \(moved.count) file\(moved.count == 1 ? "" : "s") (\(ByteFormat.string(freed))) to the Trash. "
             + "Empty the Trash to free the space."
             + (kept > 0 ? " \(kept) stayed because they changed since the scan or couldn't be moved." : "")
+        messageDetail = problems.isEmpty ? nil : problems.joined(separator: "\n")
+        messageIsWarning = kept > 0
     }
 }

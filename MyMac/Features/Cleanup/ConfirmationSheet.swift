@@ -179,7 +179,7 @@ struct ConfirmationSheet: View {
             case .cancelled:
                 authError = "Not confirmed, so nothing was removed."
             case .unavailable(let message):
-                authError = "Couldn't confirm your identity: \(message)"
+                authError = message
             }
         }
     }

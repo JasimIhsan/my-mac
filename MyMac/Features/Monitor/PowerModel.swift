@@ -10,6 +10,10 @@ final class PowerModel: ObservableObject {
     /// Nil until the first measurement finishes.
     @Published private(set) var energyUsers: [EnergyUser]?
     @Published private(set) var hasRead = false
+    /// Set when macOS didn't give the battery health or energy figures, so the page can say so
+    /// instead of waiting forever.
+    @Published private(set) var healthUnavailable = false
+    @Published private(set) var energyUnavailable = false
 
     private let shell: ShellRunner
 
@@ -29,12 +33,14 @@ final class PowerModel: ObservableObject {
         guard health == nil else { return }
         let result = await shell.run("system_profiler", ["SPPowerDataType", "-json"], timeout: 30, quiet: true)
         if result.succeeded { health = BatteryHealth.parse(result.stdout) }
+        healthUnavailable = health == nil
     }
 
     func readEnergy() async {
         let result = await shell.run("top", ["-l", "2", "-n", "20", "-o", "power", "-stats", "pid,power,command"],
                                      timeout: 30, quiet: true)
-        guard result.succeeded else { return }
+        guard result.succeeded else { energyUnavailable = energyUsers == nil; return }
+        energyUnavailable = false
         energyUsers = EnergyUser.parse(result.stdout).map { user in
             // top cuts names short; apps know their full name.
             var user = user

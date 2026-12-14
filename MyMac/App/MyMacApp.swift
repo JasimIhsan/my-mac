@@ -44,11 +44,14 @@ struct MyMacApp: App {
             }
         }
 
+        // The Log shows raw commands and their output. It isn't in the Window menu; developer builds open it
+        // from the toolbar, and release builds have no way to open it.
         Window("Log", id: "log") {
             LogView()
                 .environmentObject(model.log)
                 .frame(minWidth: 600, minHeight: 300)
         }
+        .commandsRemoved()
 
         Settings {
             SettingsView()

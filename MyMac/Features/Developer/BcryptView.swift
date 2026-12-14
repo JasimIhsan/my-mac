@@ -86,7 +86,7 @@ struct BcryptView: View {
             do {
                 then(try await Task.detached(operation: work).value)
             } catch let failure {
-                error = (failure as? DevToolError)?.message ?? failure.localizedDescription
+                error = (failure as? DevToolError)?.message ?? UserMessage.failure("make the hash", error: failure).displayText
             }
             isWorking = false
         }

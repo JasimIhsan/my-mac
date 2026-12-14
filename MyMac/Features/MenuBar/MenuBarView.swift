@@ -309,7 +309,7 @@ private struct MenuGitRow: View {
             if expanded == .git {
                 VStack(alignment: .leading, spacing: 2) {
                     if git.accounts.isEmpty {
-                        Text("No accounts yet.").font(.system(size: 10.5)).foregroundStyle(Theme.textSecondary)
+                        Text(git.ghInstalled ? "No accounts yet." : "The GitHub CLI (gh) isn't installed.").font(.system(size: 10.5)).foregroundStyle(Theme.textSecondary)
                     }
                     ForEach(git.accounts) { account in
                         Button { Task { await git.switchTo(account) } } label: {

@@ -121,6 +121,15 @@ Views and view models live together in `MyMac/Features/<area>`. Use the colors, 
 3. Document what it reads and removes in `docs/cleaners.md`.
 4. Add tests in `MyMacTests`.
 
+## Messages and missing tools
+
+My Mac runs other people's command-line tools, so things go wrong in ways the user didn't cause. Two rules:
+
+- **Users see a plain sentence; developers also see the detail.** Build messages with `UserMessage` ([`Core/Diagnostics.swift`](MyMac/Core/Diagnostics.swift)): `text` says what happened and what to do, `detail` holds the command, exit code and error output. `result.failureMessage("start postgresql", tool: "brew")` turns a failed command into one, and `UserMessage.from(error, action:)` does the same for a Swift error. Show the detail with `TechnicalDetail`, or use `displayText` where only a string fits. Never put `stderr` or `error.localizedDescription` in the UI directly.
+- **A missing tool is explained, not hidden.** Check with `shell.which(...)` before using a tool, and show `MissingToolView` (what's missing, how to install it, Check Again) instead of an empty list. Add new tools to `ToolCatalog`.
+
+Developer builds (built from source, or Debug in Xcode) show the detail under "Developer details" and have the Log window. Release builds (the downloaded disk image) show only the plain messages and have no Log.
+
 ## Branches and pull requests
 
 `main` is always releasable: every push to it becomes a release. Work on a branch in your fork and open a pull request against `main`.

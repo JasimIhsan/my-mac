@@ -303,7 +303,7 @@ final class SystemDataCleaner: Cleaner, InsightProviding, @unchecked Sendable {
     }
 
     private func scanRuntimes() async -> ([CleanItem], StorageInsight?) {
-        guard env.shell.which("xcrun") != nil else { return ([], nil) }
+        guard ShellRunner.hasXcode, env.shell.which("xcrun") != nil else { return ([], nil) }
         let result = await env.shell.run("xcrun", ["simctl", "runtime", "list", "-j"], timeout: 60)
         let runtimes = result.succeeded ? Self.parseRuntimes(result.stdout) : []
         guard !runtimes.isEmpty else { return ([], nil) }

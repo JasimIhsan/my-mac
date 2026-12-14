@@ -71,7 +71,10 @@ enum ProcessStopper {
         } else if kill(target.pid, mode == .quit ? SIGTERM : SIGKILL) != 0 {
             let code = errno
             if code == ESRCH { return .alreadyGone }
-            return .failed(String(cString: strerror(code)))
+            let friendly = (code == EPERM || code == EACCES)
+                ? "macOS didn't allow it. It may belong to another user or to the system."
+                : "macOS couldn't send the request."
+            return .failed(UserMessage.failure(friendly, detail: "kill(\(target.pid)) failed: errno \(code) \(String(cString: strerror(code)))").displayText)
         }
 
         // Wait for it to exit: up to 6 s for a normal quit (apps may save first), 2 s for a force quit.

@@ -8,6 +8,8 @@ final class GitAccountsModel: ObservableObject {
     @Published private(set) var identity = GitIdentity(name: "", email: "")
     @Published private(set) var isSwitching = false
     @Published private(set) var errorMessage: String?
+    /// Whether the GitHub CLI (gh), which signs accounts in and out, is installed.
+    @Published private(set) var ghInstalled = true
 
     var active: GitAccount? { accounts.first(where: \.isActive) }
 
@@ -38,6 +40,8 @@ final class GitAccountsModel: ObservableObject {
     }
 
     func refresh() async {
+        let installed = shell.which("gh") != nil
+        if installed != ghInstalled { ghInstalled = installed }
         reload()
         let latest = GitIdentity(name: await config("user.name"), email: await config("user.email"))
         if latest != identity { identity = latest }
@@ -51,7 +55,7 @@ final class GitAccountsModel: ObservableObject {
 
         let result = await shell.run("gh", ["auth", "switch", "--hostname", account.host, "--user", account.user], timeout: 30)
         if !result.succeeded {
-            errorMessage = "Could not switch to \(account.user). See the log for details."
+            errorMessage = "Couldn't switch to \(account.user).\(AppEnvironment.logHint)"
         } else if let saved = savedIdentity(for: account) {
             await apply(saved)
         }
@@ -69,7 +73,7 @@ final class GitAccountsModel: ObservableObject {
         if result.succeeded {
             defaults.removeObject(forKey: Self.key(account))
         } else {
-            errorMessage = "Could not remove \(account.user). See the log for details."
+            errorMessage = "Couldn't remove \(account.user).\(AppEnvironment.logHint)"
         }
         await refresh()
     }

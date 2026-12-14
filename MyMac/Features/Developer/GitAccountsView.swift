@@ -14,6 +14,7 @@ struct GitAccountsView: View {
             PageIntro("Switch between GitHub accounts, and set the name and email each one commits with.") {
                 Button { addAccount() } label: { Label("Add Account…", systemImage: "plus") }
                     .buttonStyle(SecondaryButtonStyle())
+                    .disabled(!git.ghInstalled)
             }
             if let message = git.errorMessage {
                 Banner(style: .error, title: "Something went wrong", message: message)
@@ -26,7 +27,9 @@ struct GitAccountsView: View {
                        onDismiss: { showAddHelp = false })
                     .padding(.horizontal, Theme.margin).padding(.bottom, 12)
             }
-            if git.accounts.isEmpty {
+            if git.accounts.isEmpty && !git.ghInstalled {
+                MissingToolView(command: "gh", feature: "Adding and switching GitHub accounts") { Task { await git.refresh() } }
+            } else if git.accounts.isEmpty {
                 EmptyState(icon: "person.crop.circle.badge.questionmark", title: "No GitHub accounts",
                            message: "Click Add Account to sign in with the GitHub CLI (gh).")
             } else {

@@ -31,7 +31,7 @@ final class ServicesModel: ObservableObject {
 
     private func refreshBrew() async {
         guard shell.which("brew") != nil else { brewAvailability = .notInstalled; return }
-        let result = await shell.run("brew", ["services", "list", "--json"], timeout: 30, quiet: true)
+        let result = await shell.run("brew", ["services", "list", "--json"], timeout: 30, quiet: !AppEnvironment.isDeveloperBuild)
         guard result.succeeded else { brewAvailability = .notRunning; brew = []; return }
         let latest = DevServicesParser.brewServices(result.stdout)
         if latest != brew { brew = latest }
@@ -71,8 +71,9 @@ final class ServicesModel: ObservableObject {
         errorMessage = nil
         let result = await shell.run(tool, arguments, timeout: 120)
         if !result.succeeded {
-            let reason = result.stderr.split(separator: "\n").last.map(String.init) ?? "See the log for details."
-            errorMessage = "Could not \(action.rawValue) \(name). \(reason)"
+            var message = result.failureMessage("\(action.rawValue) \(name)", tool: tool)
+            message.detail = "$ \(tool) \(arguments.joined(separator: " "))\n" + (message.detail ?? "")
+            errorMessage = message.displayText
         }
         // A refresh already under way may have read the old state, so wait for it and read again.
         while isRefreshing { try? await Task.sleep(nanoseconds: 100_000_000) }

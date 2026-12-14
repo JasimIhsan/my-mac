@@ -14,7 +14,7 @@ enum Authenticator {
         var error: NSError?
         // .deviceOwnerAuthentication = Touch ID when available, with the account password as fallback.
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &error) else {
-            return .unavailable(error?.localizedDescription ?? "This Mac can't confirm your identity.")
+            return .unavailable(UserMessage.failure("This Mac can't ask for Touch ID or your password right now.", detail: error?.localizedDescription).displayText)
         }
         do {
             return try await context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason)
@@ -22,7 +22,7 @@ enum Authenticator {
         } catch let laError as LAError where [.userCancel, .appCancel, .systemCancel].contains(laError.code) {
             return .cancelled
         } catch {
-            return .unavailable(error.localizedDescription)
+            return .unavailable(UserMessage.failure("Touch ID or your password couldn't be checked. Please try again.", detail: error.localizedDescription).displayText)
         }
     }
 }

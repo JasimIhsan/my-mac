@@ -135,6 +135,10 @@ final class UpdaterModel: ObservableObject {
             status = .noSource("Choose the My Mac source folder (the one with project.yml) in Settings → Updates.")
             return
         }
+        guard shell.which("git") != nil else {
+            status = .failed(ToolCatalog.missingMessage("git", feature: "updating from the source folder"))
+            return
+        }
         status = .checking
         Task {
             let isGit = await git(["rev-parse", "--is-inside-work-tree"], in: source).succeeded
@@ -227,7 +231,7 @@ final class UpdaterModel: ObservableObject {
             }
         } catch {
             // Offline at launch isn't worth a message.
-            status = automatic ? .idle : .failed("Couldn't check for updates: \(error.localizedDescription)")
+            status = automatic ? .idle : .failed(UserMessage.failure("check for updates", error: error).displayText)
         }
     }
 
@@ -275,7 +279,7 @@ final class UpdaterModel: ObservableObject {
             try relaunch(replacing: Self.installDestination(), with: staged)
         } catch {
             await eject()
-            fail(error.localizedDescription)
+            fail(UserMessage.from(error, action: "install the update").displayText)
         }
     }
 
@@ -300,6 +304,9 @@ final class UpdaterModel: ObservableObject {
         }
 
         status = .updating(.build)
+        guard ShellRunner.hasXcode else {
+            return fail("Building My Mac needs Xcode. Install Xcode from the App Store, open it once, then try again.")
+        }
         var commit = await git(["rev-parse", "HEAD"], in: source).stdout.trimmed
         if !commit.isEmpty, !(await git(["status", "--porcelain"], in: source).stdout.trimmed.isEmpty) {
             commit += "-dirty"

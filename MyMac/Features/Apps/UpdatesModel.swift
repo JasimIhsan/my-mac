@@ -13,6 +13,9 @@ final class UpdatesModel: ObservableObject {
     @Published private(set) var updating: String?
     @Published private(set) var queued: Set<String> = []
     @Published private(set) var failures: [String: String] = [:]
+    /// Package managers that could be checked (Homebrew, npm, rustup), and the ones that aren't installed.
+    @Published private(set) var available: [String] = []
+    @Published private(set) var missing: [String] = []
 
     private let shell: ShellRunner
     private var queue: [OutdatedPackage] = []
@@ -27,6 +30,9 @@ final class UpdatesModel: ObservableObject {
         defer { isChecking = false }
         problems = []
         failures = [:]
+        let managers = ["brew", "npm", "rustup"]
+        available = managers.filter { shell.which($0) != nil }
+        missing = managers.filter { !available.contains($0) }
         async let brew = checkBrew()
         async let npm = checkNpm()
         async let rust = checkRust()
@@ -41,9 +47,9 @@ final class UpdatesModel: ObservableObject {
         guard shell.which("brew") != nil else { return [] }
         // Fetches the latest package list; without it "outdated" only knows what it saw last time.
         let refreshed = await shell.run("brew", ["update", "--quiet"], timeout: 300)
-        let result = await shell.run("brew", ["outdated", "--json=v2"], timeout: 180, quiet: true)
+        let result = await shell.run("brew", ["outdated", "--json=v2"], timeout: 180, quiet: !AppEnvironment.isDeveloperBuild)
         guard let found = ToolUpdatesParser.brew(result.stdout) else {
-            problems.append("Couldn't check Homebrew. See the log for details.")
+            problems.append(result.failureMessage("check Homebrew for updates", tool: "brew").displayText)
             return []
         }
         if !refreshed.succeeded { problems.append("Couldn't refresh Homebrew's package list, so results may be old.") }
@@ -56,7 +62,7 @@ final class UpdatesModel: ObservableObject {
         let result = await shell.run("npm", ["outdated", "-g", "--json"], timeout: 120, quiet: true)
         guard !result.timedOut, result.exitCode == 0 || result.exitCode == 1,
               let found = ToolUpdatesParser.npm(result.stdout) else {
-            problems.append("Couldn't check global npm packages.")
+            problems.append(result.failureMessage("check global npm packages", tool: "npm").displayText)
             return []
         }
         return found
@@ -67,7 +73,7 @@ final class UpdatesModel: ObservableObject {
         // Some rustup versions exit non-zero when there is an update.
         let result = await shell.run("rustup", ["check"], timeout: 60, quiet: true)
         let found = ToolUpdatesParser.rustup(result.stdout)
-        if found.isEmpty && !result.succeeded && result.stdout.isEmpty { problems.append("Couldn't check Rust.") }
+        if found.isEmpty && !result.succeeded && result.stdout.isEmpty { problems.append(result.failureMessage("check Rust for updates", tool: "rustup").displayText) }
         return found
     }
 
@@ -110,9 +116,7 @@ final class UpdatesModel: ObservableObject {
             if result.succeeded {
                 packages.removeAll { $0.id == package.id }
             } else {
-                let lines = result.stderr.split(separator: "\n").map(String.init)
-                failures[package.id] = lines.last { $0.localizedCaseInsensitiveContains("error") }
-                    ?? lines.last ?? "The update failed. See the log."
+                failures[package.id] = result.failureMessage("update \(package.name)", tool: command.tool).displayText
             }
             updating = nil
         }

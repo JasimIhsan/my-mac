@@ -26,7 +26,9 @@ struct ContentView: View {
         }
         .alert(resultTitle, isPresented: resultBinding, presenting: model.lastResult) { _ in
             Button("OK") { model.lastResult = nil }
-            Button("Show Log") { model.lastResult = nil; openWindow(id: "log") }
+            if AppEnvironment.isDeveloperBuild {
+                Button("Show Log") { model.lastResult = nil; openWindow(id: "log") }
+            }
         } message: { result in
             Text(resultMessage(result))
         }
@@ -64,8 +66,10 @@ struct ContentView: View {
             }
             .disabled(model.isScanning || model.isCleaning)
             .help("Look for junk files again (⌘R)")
-            Button { openWindow(id: "log") } label: { Label("Log", systemImage: "text.alignleft") }
-                .help("Everything My Mac has done")
+            if AppEnvironment.isDeveloperBuild {
+                Button { openWindow(id: "log") } label: { Label("Log", systemImage: "text.alignleft") }
+                    .help("Every command My Mac has run (developer builds only)")
+            }
             UpdateToolbarButton(updater: model.updater)
         }
     }
@@ -88,8 +92,8 @@ struct ContentView: View {
             text += " Files are in the Trash; empty it to get the space back."
         }
         if !r.failures.isEmpty {
-            text += "\n\nFailed:\n" + r.failures.prefix(5).map { "• \($0.itemName): \($0.message)" }.joined(separator: "\n")
-            if r.failures.count > 5 { text += "\n…and \(r.failures.count - 5) more (see the Log)" }
+            text += "\n\nCouldn't clean:\n" + r.failures.prefix(5).map { "• \($0.itemName): \($0.message)" }.joined(separator: "\n")
+            if r.failures.count > 5 { text += "\n…and \(r.failures.count - 5) more (see History)" }
         }
         return text
     }

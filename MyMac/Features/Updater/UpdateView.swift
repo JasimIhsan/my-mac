@@ -47,8 +47,10 @@ struct UpdateSheet: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
 
             HStack(spacing: 10) {
-                Button("Show Log") { openWindow(id: "log") }
-                    .buttonStyle(.plain).foregroundStyle(Theme.accent).font(Theme.body)
+                if AppEnvironment.isDeveloperBuild {
+                    Button("Show Log") { openWindow(id: "log") }
+                        .buttonStyle(.plain).foregroundStyle(Theme.accent).font(Theme.body)
+                }
                 Spacer()
                 if let release = updater.latestRelease, updater.status == .available {
                     Button("Skip This Version") { updater.skip(release) }

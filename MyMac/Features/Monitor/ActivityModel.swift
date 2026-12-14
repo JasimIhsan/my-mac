@@ -51,6 +51,8 @@ final class ActivityModel: ObservableObject {
     @Published private(set) var ports: [ListeningPort] = []
     @Published private(set) var containers: [DockerContainer] = []
     @Published private(set) var isScanningPorts = false
+    /// Set when the port list couldn't be read, so an empty list isn't mistaken for "nothing is listening".
+    @Published private(set) var portsError: UserMessage?
     @Published var includeUDP = false { didSet { refreshPorts() } }
 
     // Stopping
@@ -356,7 +358,12 @@ final class ActivityModel: ObservableObject {
             async let udpResult = udp ? shell.run("lsof", PortScanner.udpArguments, timeout: 20, quiet: true) : nil
             async let docker = shell.which("docker") != nil
                 ? shell.run("docker", PortScanner.dockerArguments, timeout: 10, quiet: true) : nil
-            var found = PortScanner.parseLsof(await tcp.stdout)
+            let tcpResult = await tcp
+            // lsof exits with 1 when nothing matches, which is not a failure.
+            portsError = (tcpResult.timedOut || ![0, 1].contains(tcpResult.exitCode))
+                ? UserMessage.failure("Couldn't read the list of open ports. Press Refresh to try again.", detail: tcpResult.technicalDetail)
+                : nil
+            var found = PortScanner.parseLsof(tcpResult.stdout)
             if let u = await udpResult { found += PortScanner.parseLsof(u.stdout) }
             let dockerResult = await docker
             containers = dockerResult.map { $0.succeeded ? PortScanner.parseDockerPs($0.stdout) : [] } ?? []
@@ -405,10 +412,10 @@ final class ActivityModel: ObservableObject {
                 }
             case .container(let c):
                 let r = await shell.run("docker", ["stop", c.id], timeout: 60)
-                lines.append(r.succeeded ? "Stopped container \(c.name)." : "Couldn't stop \(c.name): \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
+                lines.append(r.succeeded ? "Stopped container \(c.name)." : r.failureMessage("stop \(c.name)", tool: "docker").displayText)
             case .brewService(let formula, _):
                 let r = await shell.run("brew", ["services", "stop", formula], timeout: 60)
-                lines.append(r.succeeded ? "Stopped the \(formula) service." : "Couldn't stop \(formula): \(r.stderr.trimmingCharacters(in: .whitespacesAndNewlines))")
+                lines.append(r.succeeded ? "Stopped the \(formula) service." : r.failureMessage("stop the \(formula) service", tool: "brew").displayText)
             }
             isStopping = false
             lastStopReport = lines.joined(separator: "\n")

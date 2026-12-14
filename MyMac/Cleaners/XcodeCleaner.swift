@@ -119,7 +119,7 @@ final class XcodeCleaner: Cleaner, @unchecked Sendable {
     static func compareVersions(_ a: String, _ b: String) -> Bool { VersionCompare.less(a, b) }
 
     private func unavailableSimulators() async -> CleanItem? {
-        guard env.shell.which("xcrun") != nil else { return nil }
+        guard ShellRunner.hasXcode, env.shell.which("xcrun") != nil else { return nil }
         let result = await env.shell.run("xcrun", ["simctl", "list", "devices", "unavailable", "-j"], timeout: 60)
         guard result.succeeded, let data = result.stdout.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

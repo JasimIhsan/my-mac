@@ -27,6 +27,11 @@ struct PortsView: View {
 
             if model.ports.isEmpty && model.isScanningPorts {
                 EmptyState(icon: "network", title: "Looking for listening ports…", loading: true)
+            } else if shown.isEmpty, let error = model.portsError {
+                VStack(spacing: 8) {
+                    EmptyState(icon: "exclamationmark.triangle", title: "Couldn't read the ports", message: error.text)
+                    TechnicalDetail(detail: error.detail).frame(maxWidth: 420).padding(.bottom, 20)
+                }
             } else if shown.isEmpty {
                 EmptyState(icon: "network", title: "Nothing is listening",
                            message: devOnly ? "Turn off “Development ports only” to see every port." : nil)

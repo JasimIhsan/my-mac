@@ -65,7 +65,7 @@ struct UninstallEngine: Sendable {
                 target = try validator.validate(item.url)
             } catch {
                 logError("Refused \(item.url.path): \(error.localizedDescription)")
-                result.failures.append(CleanFailure(itemName: display(item), message: error.localizedDescription))
+                result.failures.append(CleanFailure(itemName: display(item), message: UserMessage.from(error, action: "remove it").displayText))
                 continue
             }
             if dryRun {
@@ -161,8 +161,11 @@ struct UninstallEngine: Sendable {
 
         if !output.succeeded {
             let cancelled = output.stderr.contains("-128")
-            let message = cancelled ? "Administrator password not given." : output.stderr.trimmingCharacters(in: .whitespacesAndNewlines)
-            fail(&result, items.map(\.0) + receipts, message.isEmpty ? "Administrator step failed." : message)
+            let message = cancelled
+                ? "Administrator password not given, so these were left in place."
+                : UserMessage.failure("The administrator step didn't finish, so these were left in place.",
+                                      detail: output.technicalDetail).displayText
+            fail(&result, items.map(\.0) + receipts, message)
             return
         }
         let done = Set(output.stdout.split(whereSeparator: \.isNewline)
@@ -172,12 +175,12 @@ struct UninstallEngine: Sendable {
                 info("\(useTrash ? "Moved to Trash" : "Deleted") (administrator): \(url.path)")
                 result.removed.append(item)
             } else {
-                result.failures.append(CleanFailure(itemName: display(item), message: "Couldn't remove \(url.path)"))
+                result.failures.append(CleanFailure(itemName: display(item), message: UserMessage.failure("Couldn't remove it. It may be in use or protected by macOS.", detail: url.path).displayText))
             }
         }
         for (index, receipt) in receipts.enumerated() {
             if done.contains("r\(index)") { result.removed.append(receipt) } else {
-                result.failures.append(CleanFailure(itemName: display(receipt), message: "Couldn't forget the receipt"))
+                result.failures.append(CleanFailure(itemName: display(receipt), message: "Couldn't remove the installer record."))
             }
         }
     }

@@ -446,7 +446,7 @@ private struct UninstallSheet: View {
             switch outcome {
             case .approved: model.perform(plan, useTrash: false, dryRun: false)
             case .cancelled: authError = "Not confirmed, so nothing was removed."
-            case .unavailable(let message): authError = "Couldn't confirm your identity: \(message)"
+            case .unavailable(let message): authError = message
             }
         }
     }
